@@ -148,6 +148,7 @@ let state = load();
 let view = 'home';
 let modal = null;       // {kind, ...}
 let selProject = null;
+let progFull = false;
 
 function blank(){
   return { v:1, farmName:'', currency:'جنيه مصري', areaUnit:'فدان',
@@ -173,6 +174,65 @@ function fmtDate(s){
   return d.toLocaleDateString('ar-EG',{day:'numeric',month:'long'});
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- برامج الرعاية (استرشادية) ---------- */
+const MONTHS_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+/* months: شهور السنة، qty: الكمية لكل وحدة (فدان/رأس/طير/خلية)، كل الأرقام استرشادية */
+const PROGRAMS={
+  trees:[
+    {months:[12,1],cat:'تسميد',title:'تسميد شتوي — سماد بلدي متخمر',qty:2,unit:'طن'},
+    {months:[2,3],cat:'رعاية',title:'تقليم وتنظيف الأشجار'},
+    {months:[2,3],cat:'رعاية',title:'تلقيح النخيل'},
+    {months:[3,6,9],cat:'تسميد',title:'يوريا 46%',qty:1,unit:'شيكارة'},
+    {months:[5,10],cat:'تسميد',title:'سلفات بوتاسيوم 50%',qty:0.5,unit:'شيكارة'},
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],cat:'وقاية',title:'فحص سوسة النخيل الحمراء والحشرات'},
+    {months:[8,9],cat:'رعاية',title:'جمع المحصول (البلح والثمار)'}
+  ],
+  field:[
+    {months:[10,11],cat:'رعاية',title:'تجهيز الأرض والتقاوي',qty:60,unit:'كجم تقاوي'},
+    {months:[11,12],cat:'تسميد',title:'يوريا مع الزراعة',qty:2,unit:'شيكارة'},
+    {months:[1,2],cat:'وقاية',title:'رشة مكافحة الحشائش'},
+    {months:[2,3],cat:'تسميد',title:'يوريا — الدفعة التانية',qty:1.5,unit:'شيكارة'},
+    {months:[3,4],cat:'رعاية',title:'متابعة ري المحصول'},
+    {months:[4,5],cat:'رعاية',title:'حصاد المحصول'}
+  ],
+  sheep:[
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],cat:'رعاية',title:'متابعة العلف والمية اليومية'},
+    {months:[3,9],cat:'تحصين',title:'تحصين الحمى القلاعية',qty:2,unit:'سم³'},
+    {months:[6,12],cat:'تحصين',title:'جرعة طرد ديدان'},
+    {months:[10,11],cat:'رعاية',title:'موسم تلقيح النعاج'},
+    {months:[1,2],cat:'رعاية',title:'متابعة الولادات والرضاعة'},
+    {months:[5,6],cat:'رعاية',title:'جز الصوف'}
+  ],
+  cattle:[
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],cat:'رعاية',title:'متابعة العلف والحلب اليومي'},
+    {months:[1,4,7,10],cat:'تحصين',title:'تحصين الحمى القلاعية',qty:2,unit:'سم³'},
+    {months:[6,12],cat:'تحصين',title:'جرعة طرد ديدان'},
+    {months:[2,3],cat:'رعاية',title:'متابعة التلقيح الصناعي'}
+  ],
+  poultry:[
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],cat:'رعاية',title:'متابعة العلف والمية والتهوية'},
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],cat:'وقاية',title:'نظافة وتطهير العنابر'},
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],cat:'تحصين',title:'تحصينات الدورة حسب عمر الطيور'}
+  ],
+  bees:[
+    {months:[2,3],cat:'رعاية',title:'تغذية تحفيزية (محلول سكري)'},
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],cat:'رعاية',title:'فحص الملكة والطرود'},
+    {months:[8,9],cat:'رعاية',title:'حصاد العسل'},
+    {months:[9,10],cat:'رعاية',title:'تجهيز التغذية الشتوية'}
+  ],
+  nursery:[
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],cat:'رعاية',title:'ري ومتابعة الشتلات'},
+    {months:[3,9],cat:'تسميد',title:'تسميد المشتل',qty:0.5,unit:'شيكارة'}
+  ]
+};
+function progFor(p){ return PROGRAMS[p.type]||null; }
+function progMonthItems(p,mo){ const pr=progFor(p); return pr?pr.filter(i=>i.months.indexOf(mo)>-1):[]; }
+function progQtyTxt(p,i){
+  if(!i.qty) return '';
+  const per=(PROJECT_TYPES[p.type]||{}).unit||state.areaUnit;
+  return fmtNum(i.qty*(p.size||1))+' '+i.unit+' ('+fmtNum(i.qty)+' لكل '+per+')';
+}
 
 /* ---------- demo data ---------- */
 function seedDemo(){
@@ -258,18 +318,35 @@ function viewOnboard(){
 }
 
 function viewHome(){
-  const tt=todaysTasks();
+  const t=todayStr(), m=t.slice(0,7);
+  const due=state.tasks.filter(x=>x.date<=t && !x.done);
+  const overdue=state.tasks.filter(x=>x.date<t && !x.done);
+  const mt=state.tasks.filter(x=>(x.date||'').slice(0,7)===m);
+  const done=mt.filter(x=>x.done).length;
+  const pct=mt.length?Math.round(done/mt.length*100):0;
   const s=sums(monthEntries());
+  const ys=sums(state.entries.filter(e=>(e.date||'').slice(0,4)===t.slice(0,4)));
   const low=state.items.filter(i=>i.min!=null && i.qty<=i.min);
+  const dateTxt=new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
   let h='<div class="cards">'
-    +'<div class="card"><div class="num">'+tt.length+'</div><div class="lbl">مهمة مستحقة النهارده</div></div>'
     +'<div class="card"><div class="num">'+state.projects.length+'</div><div class="lbl">مشروع شغال</div></div>'
-    +'<div class="card"><div class="num mny" style="color:'+(s.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(s.net)+'</div><div class="lbl">صافي الشهر ده</div></div>'
-    +'<div class="card"><div class="num" style="color:'+(low.length?'var(--red)':'var(--green)')+'">'+low.length+'</div><div class="lbl">صنف قرب يخلص</div></div>'
+    +'<div class="card"><div class="num">'+due.length+'</div><div class="lbl">مهمة مستحقة</div></div>'
+    +'<div class="card"><div class="num" style="color:'+(overdue.length?'var(--red)':'var(--green)')+'">'+overdue.length+'</div><div class="lbl">متأخر عليك</div></div>'
+    +'<div class="card"><div class="num">'+pct+'%</div><div class="lbl">إنجاز الشهر ('+done+' من '+mt.length+')</div></div>'
     +'</div>';
-  h+='<h2 class="sec">📌 مهام النهارده</h2>';
-  if(!tt.length) h+='<div class="empty"><span class="big">🎉</span>مفيش مهام مستحقة. يومك فاضي!</div>';
-  else tt.slice(0,5).forEach(t=>{ h+=taskRow(t); });
+  h+='<div class="cards" style="margin-top:10px">'
+    +'<div class="card"><div class="num mny" style="color:'+(s.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(s.net)+'</div><div class="lbl">صافي الشهر ده</div></div>'
+    +'<div class="card"><div class="num mny" style="color:'+(ys.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(ys.net)+'</div><div class="lbl">صافي السنة</div></div>'
+    +'</div>';
+  h+='<div class="note" style="margin-top:10px">'+dateTxt+'</div>';
+  h+='<h2 class="sec">📌 مهام النهارده والمتأخرة</h2>';
+  if(!due.length) h+='<div class="empty"><span class="big">🎉</span>مفيش مهام مستحقة. يومك فاضي!</div>';
+  else due.slice(0,8).forEach(x=>{ h+=taskRow(x); });
+  if(due.length>8) h+='<div class="note">وفيه '+(due.length-8)+' مهمة تانية في صفحة المهام.</div>';
+  if(low.length){
+    h+='<h2 class="sec">⚠️ أصناف قربت تخلص</h2>';
+    low.slice(0,3).forEach(i=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(i.name)+'</div><div class="s">'+esc(i.cat||'')+'</div></div><span class="badge red">'+i.qty+' '+esc(i.unit)+'</span></div>'; });
+  }
   h+='<h2 class="sec">⚡ حاجات سريعة</h2>'
     +'<div class="two">'
     +'<button class="btn ghost" id="qa-task">ضيف مهمة</button>'
@@ -314,6 +391,23 @@ function viewProject(id){
     +'<div class="totals"><div class="card"><div class="num mny money-in">'+fmtMoney(s.inn)+'</div><div class="lbl">إيراد</div></div>'
     +'<div class="card"><div class="num mny money-out">'+fmtMoney(s.out)+'</div><div class="lbl">مصروف</div></div>'
     +'<div class="card"><div class="num mny" style="color:'+(s.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(s.net)+'</div><div class="lbl">صافي</div></div></div></div>';
+  const moN=+todayStr().slice(5,7);
+  if(progFor(p)){
+    const prog=progMonthItems(p,moN);
+    h+='<h2 class="sec">🧪 برنامج الرعاية — '+MONTHS_AR[moN-1]+'</h2>'
+      +'<div class="note" style="margin-bottom:8px">برنامج جاهز حسب نوع المشروع. الكميات استرشادية لحد ما المهندس الزراعي يراجعها.</div>';
+    if(!prog.length) h+='<div class="empty">مفيش بنود للشهر ده في البرنامج.</div>';
+    prog.forEach(i=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(i.title)+'</div><div class="s">'+(i.qty?esc(progQtyTxt(p,i))+' • ':'')+'استرشادي</div></div><span class="badge">'+i.cat+'</span></div>'; });
+    if(prog.length) h+='<button class="btn" id="p-add-prog" style="margin-top:4px">➕ أضف بنود الشهر لمهامي</button>';
+    h+='<button class="btn ghost" id="p-prog-full" style="margin-top:8px">'+(progFull?'اخفي':'عرض')+' البرنامج الكامل (12 شهر)</button>';
+    if(progFull){
+      for(let mm=1;mm<=12;mm++){
+        const its=progMonthItems(p,mm); if(!its.length) continue;
+        h+='<h2 class="sec" style="font-size:14px;margin:14px 0 6px">'+MONTHS_AR[mm-1]+'</h2>';
+        its.forEach(i=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(i.title)+'</div><div class="s">'+(i.qty?esc(progQtyTxt(p,i)):'')+'</div></div><span class="badge">'+i.cat+'</span></div>'; });
+      }
+    }
+  }
   h+='<h2 class="sec">✅ مهام المشروع</h2>';
   if(!pt.length) h+='<div class="empty">مفيش مهام على المشروع ده.</div>';
   pt.forEach(t=>{ h+=taskRow(t); });
@@ -516,7 +610,7 @@ function feasLive(){ const r=document.getElementById('feas-result'); if(r) r.inn
 
 /* ---------- events ---------- */
 function bind(){
-  qsa('[data-nav]').forEach(b=>b.onclick=()=>{ selProject=null; view=b.dataset.nav; render(); });
+  qsa('[data-nav]').forEach(b=>b.onclick=()=>{ selProject=null; progFull=false; view=b.dataset.nav; render(); });
   const fab=document.querySelector('[data-fab]');
   if(fab) fab.onclick=()=>openAdd(fab.dataset.fab);
   const ovl=document.getElementById('ovl');
@@ -530,7 +624,7 @@ function bind(){
   qsa('[data-del-task]').forEach(b=>b.onclick=()=>{ state.tasks=state.tasks.filter(x=>x.id!==b.dataset.delTask); save(); render(); });
   qsa('[data-del-entry]').forEach(b=>b.onclick=()=>{ state.entries=state.entries.filter(x=>x.id!==b.dataset.delEntry); save(); render(); });
   qsa('[data-adj-item]').forEach(b=>b.onclick=()=>{ modal={kind:'adj',id:b.dataset.adjItem}; render(); });
-  qsa('[data-open-project]').forEach(r=>r.onclick=()=>{ selProject=r.dataset.openProject; render(); });
+  qsa('[data-open-project]').forEach(r=>r.onclick=()=>{ selProject=r.dataset.openProject; progFull=false; render(); });
   const bp=document.getElementById('back-projects'); if(bp) bp.onclick=()=>{ selProject=null; view='projects'; render(); };
   const pd=document.getElementById('p-delete'); if(pd) pd.onclick=()=>{ if(confirm('تمسح المشروع وكل مهامه وفلوسه؟')){ state.projects=state.projects.filter(p=>p.id!==selProject); state.tasks=state.tasks.filter(t=>t.projectId!==selProject); state.entries=state.entries.filter(e=>e.projectId!==selProject); selProject=null; save(); render(); } };
   const pt=document.getElementById('p-add-task'); if(pt) pt.onclick=()=>{ modal={kind:'task',projectId:selProject}; render(); };
@@ -547,6 +641,15 @@ function bind(){
   qa('bak-copy',()=>{ const t=JSON.stringify(state); if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>alert('اتنسخ ✅')).catch(()=>prompt('انسخ النص ده:',t)); else prompt('انسخ النص ده:',t); });
   qa('bak-restore',()=>{ try{ const s=JSON.parse(document.getElementById('bak-text').value); if(s&&s.v===1){ state=s; save(); alert('اترجعت النسخة ✅'); render(); } else alert('النص ده مش نسخة صحيحة'); }catch(e){ alert('النص ده مش نسخة صحيحة'); } });
   qa('wipe',()=>{ if(confirm('هتمسح كل حاجة. متأكد؟')){ state=blank(); save(); render(); } });
+  qa('p-add-prog',()=>{ const p=projectById(selProject); if(!p) return;
+    const moN=+todayStr().slice(5,7), ym=todayStr().slice(0,7); let added=0;
+    progMonthItems(p,moN).forEach(i=>{
+      const title=i.title+(i.qty?' — '+progQtyTxt(p,i):'');
+      if(!state.tasks.some(t=>t.projectId===p.id && t.title===title && (t.date||'').slice(0,7)===ym)){
+        state.tasks.push({id:uid(),title,projectId:p.id,date:ym+'-15',done:false}); added++; }
+    });
+    save(); alert(added?('اتضافت '+added+' مهمة لشهر '+MONTHS_AR[moN-1]+' ✅'):'البنود دي موجودة في مهامك خلاص ✅'); render(); });
+  qa('p-prog-full',()=>{ progFull=!progFull; render(); });
   // دراسة الجدوى
   qsa('.feas-in').forEach(el=>el.addEventListener('input',feasLive));
   qsa('[data-feas-tpl]').forEach(b=>b.onclick=()=>{ const t=FEAS_TEMPLATES[+b.dataset.feasTpl];
