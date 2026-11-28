@@ -277,9 +277,10 @@ function isLivestock(p){ return p && (p.type==='sheep'||p.type==='cattle'); }
 
 /* ---------- demo data ---------- */
 function seedDemo(){
-  const p1={id:uid(),name:'قمح',type:'field',size:5,start:todayStr()};
-  const p2={id:uid(),name:'نخيل',type:'trees',size:3,start:todayStr()};
-  const p3={id:uid(),name:'أغنام',type:'sheep',size:20,start:todayStr()};
+  const ly=new Date().getFullYear()-1;
+  const p1={id:uid(),name:'قمح',type:'field',size:5,start:todayStr(),capital:12000};
+  const p2={id:uid(),name:'نخيل',type:'trees',size:3,start:todayStr(),capital:45000};
+  const p3={id:uid(),name:'أغنام',type:'sheep',size:20,start:todayStr(),capital:60000};
   state.projects=[p1,p2,p3];
   const tm=new Date(); tm.setDate(tm.getDate()+1);
   const tmr=tm.getFullYear()+'-'+String(tm.getMonth()+1).padStart(2,'0')+'-'+String(tm.getDate()).padStart(2,'0');
@@ -295,7 +296,10 @@ function seedDemo(){
   ];
   state.entries=[
     {id:uid(),kind:'out',amount:4500,note:'شراء يوريا ٢٠ شيكارة',projectId:p1.id,date:todayStr()},
-    {id:uid(),kind:'in',amount:1200,note:'بيع ألبان',projectId:p3.id,date:todayStr()}
+    {id:uid(),kind:'in',amount:1200,note:'بيع ألبان',projectId:p3.id,date:todayStr()},
+    {id:uid(),kind:'out',amount:8000,note:'تجهيز أرض وتقاوي',projectId:p1.id,date:ly+'-05-10'},
+    {id:uid(),kind:'in',amount:18000,note:'بيع محصول قمح',projectId:p1.id,date:ly+'-06-20'},
+    {id:uid(),kind:'in',amount:9500,note:'بيع ٣ خراف',projectId:p3.id,date:ly+'-09-05'}
   ];
   state.animals=[
     {id:uid(),projectId:p3.id,tag:'نعجة 1',cat:'نعجة',sex:'أنثى',weight:55,status:'حامل',birth:'2024-03-01'},
@@ -489,7 +493,8 @@ function viewProject(id){
   if(!pt.length) h+='<div class="empty">مفيش مهام على المشروع ده.</div>';
   pt.forEach(t=>{ h+=taskRow(t); });
   h+='<button class="btn ghost" id="p-add-task" style="margin-top:6px">ضيف مهمة للمشروع</button>';
-  h+='<h2 class="sec">💰 فلوس المشروع</h2>';
+  h+='<h2 class="sec">💰 فلوس المشروع</h2>'
+    +'<button class="btn ghost" id="p-capital" style="margin-bottom:8px">🏦 رأس المال المستثمر: '+(p.capital?fmtNum(p.capital)+' '+curShort():'حدده هنا')+'</button>';
   if(!pe.length) h+='<div class="empty">مفيش فلوس مسجلة على المشروع ده.</div>';
   pe.slice().reverse().slice(0,10).forEach(e=>{ h+=entryRow(e); });
   h+='<div class="divider"></div><button class="btn danger" id="p-delete">امسح المشروع</button>';
@@ -529,19 +534,44 @@ function viewStore(){
   return h;
 }
 
+function moneyYears(){ const ys={}; state.entries.forEach(e=>{ const y=(e.date||'').slice(0,4); if(y) ys[y]=1; }); return Object.keys(ys).sort().reverse(); }
 function viewMoney(){
   const s=sums(state.entries);
   const ms=sums(monthEntries());
+  const yr=state.moneyYear||'all';
+  const yEntries=yr==='all'?state.entries:state.entries.filter(e=>(e.date||'').slice(0,4)===yr);
+  const ys=sums(yEntries);
   let h='<h2 class="sec">💰 الفلوس</h2>'
     +'<div class="totals">'
     +'<div class="card"><div class="num mny money-in">'+fmtMoney(ms.inn)+'</div><div class="lbl">إيراد الشهر</div></div>'
     +'<div class="card"><div class="num mny money-out">'+fmtMoney(ms.out)+'</div><div class="lbl">مصروف الشهر</div></div>'
     +'<div class="card"><div class="num mny" style="color:'+(ms.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(ms.net)+'</div><div class="lbl">صافي الشهر</div></div>'
     +'</div>';
-  h+='<div class="card" style="margin-top:10px"><div class="s" style="font-size:13px;color:var(--muted)">من أول يوم: إيراد '+fmtMoney(s.inn)+' • مصروف '+fmtMoney(s.out)+' • صافي <b style="color:'+(s.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(s.net)+'</b></div></div>';
-  h+='<h2 class="sec">🧾 آخر الحركات</h2>';
-  if(!state.entries.length) h+='<div class="empty"><span class="big">🧾</span>مفيش حركات. سجل أول مصروف أو إيراد.</div>';
-  state.entries.slice().reverse().slice(0,30).forEach(e=>{ h+=entryRow(e); });
+  h+='<div class="card" style="margin-top:10px"><div class="field" style="margin-bottom:6px"><label>الفترة</label><select id="m-year"><option value="all"'+(yr==='all'?' selected':'')+'>كل السنين</option>'+moneyYears().map(y=>'<option'+(y===yr?' selected':'')+'>'+y+'</option>').join('')+'</select></div>'
+    +'<div class="s" style="font-size:13px;color:var(--muted)">'+(yr==='all'?'من أول يوم':'في سنة '+yr)+': إيراد '+fmtMoney(ys.inn)+' • مصروف '+fmtMoney(ys.out)+' • صافي <b style="color:'+(ys.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(ys.net)+'</b></div></div>';
+  h+='<h2 class="sec">📊 أرباح وخسائر المشاريع'+(yr==='all'?' (من أول يوم)':' ('+yr+')')+'</h2>';
+  const groups=state.projects.map(p=>{ const ss=sums(yEntries.filter(e=>e.projectId===p.id)); return {name:p.name,inn:ss.inn,out:ss.out}; }).filter(g=>g.inn||g.out);
+  const general=sums(yEntries.filter(e=>!e.projectId));
+  if(general.inn||general.out) groups.push({name:'عام (من غير مشروع)',inn:general.inn,out:general.out});
+  if(!groups.length) h+='<div class="empty"><span class="big">📊</span>مفيش حركات في الفترة دي. سجل إيراد أو مصروف على مشروع.</div>';
+  else {
+    h+='<div style="overflow-x:auto"><table class="tbl"><tr><th>المشروع</th><th>إيراد</th><th>مصروف</th><th>الصافي</th><th>الحالة</th></tr>';
+    groups.forEach(g=>{ const net=g.inn-g.out; const st=net>0?'كسبان ✅':(net<0?'خسران 🔻':'متوازن');
+      h+='<tr><td>'+esc(g.name)+'</td><td class="money-in"><span dir="ltr">'+fmtNum(g.inn)+'</span></td><td class="money-out"><span dir="ltr">'+fmtNum(g.out)+'</span></td><td style="color:'+(net>=0?'var(--green2)':'var(--red)')+'"><span dir="ltr">'+fmtNum(net)+'</span></td><td>'+st+'</td></tr>'; });
+    h+='</table></div>';
+  }
+  h+='<h2 class="sec">🏦 رأس المال والاسترداد (من أول يوم)</h2>';
+  const caps=state.projects.map(p=>{ const ss=sums(state.entries.filter(e=>e.projectId===p.id)); const cap=+p.capital||0; const pct=cap>0?Math.min(100,Math.round(ss.inn/cap*100)):null; return {name:p.name,cap:cap,inn:ss.inn,pct:pct}; }).filter(c=>c.cap>0||c.inn>0);
+  if(!caps.length) h+='<div class="empty"><span class="big">🏦</span>لسه مفيش رأس مال متسجل. ضيفه من صفحة المشروع.</div>';
+  else {
+    h+='<div style="overflow-x:auto"><table class="tbl"><tr><th>المشروع</th><th>رأس المال</th><th>الإيراد المحقق</th><th>الاسترداد</th><th>الحالة</th></tr>';
+    caps.forEach(c=>{ const st=c.cap>0?(c.inn>=c.cap?'✅ مسترد':'قيد الاسترداد'):'—';
+      h+='<tr><td>'+esc(c.name)+'</td><td>'+(c.cap>0?'<span dir="ltr">'+fmtNum(c.cap)+'</span>':'—')+'</td><td class="money-in"><span dir="ltr">'+fmtNum(c.inn)+'</span></td><td>'+(c.pct!==null?c.pct+'%':'—')+'</td><td>'+st+'</td></tr>'; });
+    h+='</table></div><div class="note">الاسترداد = إيراد المشروع مقسوم على رأس المال المستثمر فيه، من أول يوم.</div>';
+  }
+  h+='<h2 class="sec">🧾 آخر الحركات'+(yr==='all'?'':' ('+yr+')')+'</h2>';
+  if(!yEntries.length) h+='<div class="empty"><span class="big">🧾</span>مفيش حركات في الفترة دي. سجل أول مصروف أو إيراد.</div>';
+  yEntries.slice().reverse().slice(0,30).forEach(e=>{ h+=entryRow(e); });
   return h;
 }
 function entryRow(e){
@@ -568,7 +598,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية أولى (v0.1.1)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.5)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
@@ -581,6 +611,7 @@ function modalHtml(){
       +'<div class="field"><label>النوع</label><select id="m-type">'+Object.keys(PROJECT_TYPES).map(k=>'<option value="'+k+'">'+PROJECT_TYPES[k].icon+' '+PROJECT_TYPES[k].label+'</option>').join('')+'</select></div>'
       +'<div class="two"><div class="field"><label>المساحة / العدد</label><input id="m-size" type="number" min="0" step="any" placeholder="0"></div>'
       +'<div class="field"><label>تاريخ البداية</label><input id="m-start" type="date" value="'+todayStr()+'"></div></div>'
+      +'<div class="field"><label>رأس المال المستثمر ('+esc(state.currency)+') — اختياري</label><input id="m-capital" type="number" min="0" step="any" placeholder="اللي صرفته على تجهيز المشروع"></div>'
       +'<button class="btn" id="m-save">ضيف المشروع</button>';
   } else if(modal.kind==='task'){
     inner='<h3>ضيف مهمة</h3>'
@@ -612,6 +643,12 @@ function modalHtml(){
       +'<div class="field"><label>البيان</label><input id="m-note" placeholder="مثال: شراء يوريا"></div>'
       +'<div class="field"><label>المشروع (اختياري)</label><select id="m-eproject"><option value="">— عام —</option>'+state.projects.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select></div>'
       +'<button class="btn" id="m-save">سجّل</button>';
+  }
+  else if(modal.kind==='pcap'){
+    const p=projectById(modal.id);
+    inner='<h3>رأس المال: '+esc(p?p.name:'')+'</h3>'
+      +'<div class="field"><label>رأس المال المستثمر ('+esc(state.currency)+') — الحالي: '+(p&&p.capital?fmtNum(p.capital):'مفيش')+'</label><input id="m-capital" type="number" min="0" step="any" value="'+(p&&p.capital?p.capital:'')+'"></div>'
+      +'<button class="btn" id="m-save">احفظ</button>';
   }
   else if(modal.kind==='animal'){
     const p=projectById(selProject);
@@ -728,6 +765,8 @@ function bind(){
   const bp=document.getElementById('back-projects'); if(bp) bp.onclick=()=>{ selProject=null; view='projects'; render(); };
   const pd=document.getElementById('p-delete'); if(pd) pd.onclick=()=>{ if(confirm('تمسح المشروع وكل مهامه وفلوسه؟')){ state.projects=state.projects.filter(p=>p.id!==selProject); state.tasks=state.tasks.filter(t=>t.projectId!==selProject); state.entries=state.entries.filter(e=>e.projectId!==selProject); selProject=null; save(); render(); } };
   const pt=document.getElementById('p-add-task'); if(pt) pt.onclick=()=>{ modal={kind:'task',projectId:selProject}; render(); };
+  const pc=document.getElementById('p-capital'); if(pc) pc.onclick=()=>{ modal={kind:'pcap',id:selProject}; render(); };
+  const my=document.getElementById('m-year'); if(my) my.onchange=()=>{ state.moneyYear=my.value; save(); render(); };
   const qa=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
   qa('qa-task',()=>{ modal={kind:'task'}; render(); });
   qa('qa-expense',()=>{ modal={kind:'entry',dir:'out'}; render(); });
@@ -793,7 +832,7 @@ function segVal(sel,attr){ const b=document.querySelector(sel+' button.on'); ret
 function saveModal(){
   if(modal.kind==='project'){
     const name=val('m-name'); if(!name){ alert('اكتب اسم المشروع'); return; }
-    state.projects.push({id:uid(),name,type:val('m-type'),size:parseFloat(val('m-size'))||0,start:val('m-start')});
+    state.projects.push({id:uid(),name,type:val('m-type'),size:parseFloat(val('m-size'))||0,start:val('m-start'),capital:parseFloat(val('m-capital'))||0});
   } else if(modal.kind==='task'){
     const title=val('m-title'); if(!title){ alert('اكتب المهمة'); return; }
     state.tasks.push({id:uid(),title,date:val('m-date')||todayStr(),projectId:val('m-project')||null,done:false});
@@ -807,6 +846,10 @@ function saveModal(){
   } else if(modal.kind==='entry'){
     const a=parseFloat(val('m-amount'))||0; if(a<=0){ alert('اكتب المبلغ'); return; }
     state.entries.push({id:uid(),kind:segVal('#m-kind','k')||'out',amount:a,note:val('m-note'),date:val('m-edate')||todayStr(),projectId:val('m-eproject')||null});
+  }
+  else if(modal.kind==='pcap'){
+    const p=projectById(modal.id);
+    if(p){ p.capital=parseFloat(val('m-capital'))||0; }
   }
   else if(modal.kind==='animal'){
     const tag=val('m-tag'); if(!tag){ alert('اكتب رقم أو اسم الحيوان'); return; }
