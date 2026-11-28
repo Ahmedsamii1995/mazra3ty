@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="110" fill="#1b5e20"/>
+  <circle cx="380" cy="130" r="46" fill="#f9a825"/>
+  <path d="M0 512 L0 340 Q128 260 256 340 T512 340 L512 512 Z" fill="#2e7d32"/>
+  <path d="M0 512 L0 420 Q128 350 256 420 T512 420 L512 512 Z" fill="#43a047"/>
+  <text x="256" y="240" font-size="150" text-anchor="middle">🌾</text>
+</svg>
