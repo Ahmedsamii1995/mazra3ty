@@ -234,6 +234,39 @@ function progQtyTxt(p,i){
   return fmtNum(i.qty*(p.size||1))+' '+i.unit+' ('+fmtNum(i.qty)+' لكل '+per+')';
 }
 
+/* ---------- برنامج الوقاية والمكافحة (استرشادي، سنوي متكرر) ---------- */
+const PEST_PROGRAMS={
+  trees:[
+    {months:[12,3],target:'سوسة النخيل الحمراء',sub:'مصائد فرمونية',rate:'1 مصيدة / فدان',qty:1,unit:'مصيدة',safety:'—'},
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],target:'سوسة النخيل الحمراء — مراقبة',sub:'فحص دوري للجذوع والسعف',rate:'—',qty:0,unit:'',safety:'—'},
+    {months:[4],target:'دوباس النخيل',sub:'مبيد حشري جهازي',rate:'250 سم³ / 100 لتر مية',qty:2,unit:'لتر',safety:'30 يوم'},
+    {months:[7],target:'الحلم (العنكبوت الأحمر)',sub:'مبيد أكاروس',rate:'200 سم³ / 100 لتر مية',qty:1.5,unit:'لتر',safety:'21 يوم'}
+  ],
+  field:[
+    {months:[1],target:'الحشائش العريضة',sub:'مبيد حشائش',rate:'1 لتر / فدان',qty:1,unit:'لتر',safety:'—'},
+    {months:[2,3],target:'المن',sub:'مبيد حشري',rate:'250 سم³ / فدان',qty:0.25,unit:'لتر',safety:'14 يوم'},
+    {months:[3],target:'الصدأ',sub:'مبيد فطري',rate:'500 سم³ / فدان',qty:0.5,unit:'لتر',safety:'21 يوم'}
+  ],
+  sheep:[
+    {months:[3,9],target:'الحمى القلاعية',sub:'لقاح الحمى القلاعية',rate:'2 سم³ / رأس',qty:2,unit:'سم³',safety:'—'},
+    {months:[6,12],target:'الديدان الداخلية',sub:'طارد ديدان',rate:'1 سم³ / 10 كجم وزن',qty:5,unit:'سم³',safety:'14 يوم (لحم ولبن)'},
+    {months:[4,10],target:'الجرب والطفيليات الخارجية',sub:'رش / غطس',rate:'حسب العبوة',qty:0,unit:'',safety:'7 يوم'}
+  ],
+  cattle:[
+    {months:[1,4,7,10],target:'الحمى القلاعية',sub:'لقاح الحمى القلاعية',rate:'2 سم³ / رأس',qty:2,unit:'سم³',safety:'—'},
+    {months:[6,12],target:'الديدان الداخلية',sub:'طارد ديدان',rate:'1 سم³ / 10 كجم وزن',qty:50,unit:'سم³',safety:'14 يوم (لحم ولبن)'},
+    {months:[8],target:'التهاب الجلد العقدي',sub:'لقاح الجلد العقدي',rate:'5 سم³ / رأس',qty:5,unit:'سم³',safety:'—'}
+  ],
+  poultry:[
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],target:'النيوكاسل',sub:'لقاح في مية الشرب',rate:'حسب عمر الدورة',qty:0,unit:'',safety:'—'},
+    {months:[1,2,3,4,5,6,7,8,9,10,11,12],target:'الأمراض التنفسية',sub:'تهوية وتطهير العنابر',rate:'—',qty:0,unit:'',safety:'—'}
+  ],
+  bees:[
+    {months:[9],target:'الفاروا',sub:'شرائط وقائية',rate:'1 شريط / خلية',qty:1,unit:'شريط',safety:'—'},
+    {months:[2],target:'الفاروا — متابعة',sub:'فحص الحضنة',rate:'—',qty:0,unit:'',safety:'—'}
+  ]
+};
+
 /* ---------- القطيع ---------- */
 const ANIMAL_CATS={ sheep:['نعجة','كبش','حملة','خروف'], cattle:['بقرة','جاموسة','عجل','عجلة','ثور'] };
 const ANIMAL_STATUS=['نشط','حامل','ملقّحة','جاهز للبيع','مريض','مباع','نافق'];
@@ -421,6 +454,18 @@ function viewProject(id){
         its.forEach(i=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(i.title)+'</div><div class="s">'+(i.qty?esc(progQtyTxt(p,i)):'')+'</div></div><span class="badge">'+i.cat+'</span></div>'; });
       }
     }
+  }
+  const pest=PEST_PROGRAMS[p.type];
+  if(pest){
+    h+='<h2 class="sec">🛡 برنامج الوقاية والمكافحة (سنوي)</h2>'
+      +'<div class="note" style="margin-bottom:8px">بيتكرر كل سنة لوحده. المواد والكميات استرشادية لحد مراجعة المهندس الزراعي — واستخدم مبيدات ولقاحات مسجلة رسمي في مصر.</div>'
+      +'<div style="overflow-x:auto"><table class="tbl"><tr><th>الشهر</th><th>الهدف</th><th>المادة الفعالة</th><th>المعدل</th><th>الكمية للمشروع</th><th>فترة الأمان</th></tr>';
+    pest.forEach(i=>{
+      h+='<tr><td>'+i.months.map(mm=>MONTHS_AR[mm-1]).join('، ')+'</td><td>'+esc(i.target)+'</td><td>'+esc(i.sub)+'</td><td>'+esc(i.rate)+'</td><td>'+(i.qty?('<span dir="ltr">'+fmtNum(i.qty*(p.size||1))+'</span> '+i.unit):'—')+'</td><td>'+esc(i.safety)+'</td></tr>';
+    });
+    h+='</table></div>';
+    const pm=pest.filter(i=>i.months.indexOf(moN)>-1);
+    if(pm.length) h+='<button class="btn" id="p-add-pest" style="margin-top:8px">➕ أضف مهام وقاية '+MONTHS_AR[moN-1]+' ('+pm.length+' مهمة)</button>';
   }
   if(isLivestock(p)){
     const an=liveAnimals(p.id);
@@ -705,6 +750,14 @@ function bind(){
     });
     save(); alert(added?('اتضافت '+added+' مهمة لشهر '+MONTHS_AR[moN-1]+' ✅'):'البنود دي موجودة في مهامك خلاص ✅'); render(); });
   qa('p-prog-full',()=>{ progFull=!progFull; render(); });
+  qa('p-add-pest',()=>{ const p=projectById(selProject); if(!p) return;
+    const moN2=+todayStr().slice(5,7), ym2=todayStr().slice(0,7); let added2=0;
+    (PEST_PROGRAMS[p.type]||[]).filter(i=>i.months.indexOf(moN2)>-1).forEach(i=>{
+      const title='وقاية: '+i.target+(i.qty?' — '+fmtNum(i.qty*(p.size||1))+' '+i.unit:'');
+      if(!state.tasks.some(t=>t.projectId===p.id && t.title===title && (t.date||'').slice(0,7)===ym2)){
+        state.tasks.push({id:uid(),title,projectId:p.id,date:ym2+'-15',done:false}); added2++; }
+    });
+    save(); alert(added2?('اتضافت '+added2+' مهمة وقاية ✅'):'موجودة في مهامك خلاص ✅'); render(); });
   qa('p-add-animal',()=>{ modal={kind:'animal'}; render(); });
   qsa('[data-an-edit]').forEach(b=>b.onclick=()=>{ modal={kind:'anedit',id:b.dataset.anEdit}; render(); });
   qsa('[data-an-sell]').forEach(b=>b.onclick=()=>{ modal={kind:'sell',id:b.dataset.anSell}; render(); });
