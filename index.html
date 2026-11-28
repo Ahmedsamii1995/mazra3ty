@@ -365,6 +365,7 @@ function render(){
   else if(view==='money') body=viewMoney();
   else if(view==='feas') body=viewFeas();
   else if(view==='more') body=viewMore();
+  else if(view==='reports') body=viewReports();
   app.innerHTML = headerHtml() + '<div class="wrap">'+body+'</div>' + navHtml() + fabHtml() + (modal?modalHtml():'');
   bind();
 }
@@ -624,8 +625,65 @@ function entryRow(e){
     +'<button class="btn sm danger" data-del-entry="'+e.id+'">مسح</button></div>';
 }
 
+/* ---------- التقارير ---------- */
+function viewReports(){
+  const thisY=String(new Date().getFullYear());
+  const yr=state.reportsYear||thisY;
+  const yrs=moneyYears(); if(!yrs.includes(thisY)) yrs.unshift(thisY);
+  const yE=state.entries.filter(e=>(e.date||'').slice(0,4)===yr);
+  let h='<h2 class="sec">📊 التقارير</h2>'
+    +'<div class="card"><div class="two" style="align-items:end">'
+    +'<div class="field" style="margin:0"><label>السنة</label><select id="r-year">'+yrs.map(y=>'<option'+(y===yr?' selected':'')+'>'+y+'</option>').join('')+'</select></div>'
+    +'<div><button class="btn ghost" id="r-copy">📋 نسخ التقرير</button></div></div></div>';
+  const months=[...Array(12)].map((_,i)=>{ const m=yr+'-'+String(i+1).padStart(2,'0'); return sums(yE.filter(e=>(e.date||'').slice(0,7)===m)); });
+  const max=Math.max(1,...months.map(m=>Math.max(m.inn,m.out)));
+  h+='<h2 class="sec">الإيرادات والمصاريف الشهرية '+yr+'</h2><div class="card"><div style="display:flex;align-items:flex-end;gap:4px;height:140px;direction:ltr">'
+    + months.map(m=>'<div style="flex:1;display:flex;gap:2px;align-items:flex-end;height:100%"><div style="flex:1;background:var(--green2);border-radius:3px 3px 0 0;height:'+Math.round(m.inn/max*100)+'%"></div><div style="flex:1;background:var(--red);border-radius:3px 3px 0 0;height:'+Math.round(m.out/max*100)+'%"></div></div>').join('')
+    +'</div><div style="display:flex;direction:ltr;gap:4px;font-size:10px;color:var(--muted)">'+[...Array(12)].map((_,i)=>'<div style="flex:1;text-align:center">'+(i+1)+'</div>').join('')+'</div>'
+    +'<div class="s" style="margin-top:6px"><span style="color:var(--green2)">■</span> إيراد &nbsp;<span style="color:var(--red)">■</span> مصروف</div></div>';
+  h+='<h2 class="sec">أداء المشاريع '+yr+'</h2>';
+  if(!state.projects.length) h+='<div class="empty">مفيش مشاريع لسه.</div>';
+  else {
+    h+='<div style="overflow-x:auto"><table class="tbl"><tr><th>المشروع</th><th>الصافي</th><th>العائد على رأس المال</th><th>إنجاز المهام</th></tr>';
+    state.projects.forEach(p=>{ const ss=sums(yE.filter(e=>e.projectId===p.id));
+      const roi=p.capital>0?Math.round(ss.net/p.capital*100)+'%':'—';
+      const pts=state.tasks.filter(t=>t.projectId===p.id&&(t.date||'').slice(0,4)===yr);
+      const done=pts.filter(t=>t.done).length;
+      const tPct=pts.length?Math.round(done/pts.length*100)+'% ('+done+'/'+pts.length+')':'—';
+      h+='<tr><td>'+esc(p.name)+'</td><td style="color:'+(ss.net>=0?'var(--green2)':'var(--red)')+'"><span dir="ltr">'+fmtNum(ss.net)+'</span></td><td>'+roi+'</td><td>'+tPct+'</td></tr>'; });
+    h+='</table></div>';
+  }
+  const aps=state.projects.filter(p=>FEED_PROGRAMS[p.type]);
+  if(aps.length){
+    h+='<h2 class="sec">القطعان '+yr+'</h2><div style="overflow-x:auto"><table class="tbl"><tr><th>القطيع</th><th>الموجود</th><th>المباع</th><th>النافق</th></tr>';
+    aps.forEach(p=>{ const an=animalsOf(p.id);
+      h+='<tr><td>'+esc(p.name)+'</td><td>'+an.filter(a=>a.status!=='مباع'&&a.status!=='نافق').length+'</td><td>'+an.filter(a=>a.status==='مباع').length+'</td><td>'+an.filter(a=>a.status==='نافق').length+'</td></tr>'; });
+    h+='</table></div>';
+  }
+  h+='<h2 class="sec">توزيع المصاريف '+yr+'</h2>';
+  const outs={}; yE.filter(e=>e.kind==='out').forEach(e=>{ const k=e.projectId?(projectById(e.projectId)||{}).name||'أخرى':'عام'; outs[k]=(outs[k]||0)+(+e.amount||0); });
+  const keys=Object.keys(outs);
+  if(!keys.length) h+='<div class="empty">مفيش مصاريف في السنة دي.</div>';
+  else { const tot=keys.reduce((a,k)=>a+outs[k],0);
+    h+='<div class="card">'+keys.sort((a,b)=>outs[b]-outs[a]).map(k=>{ const pct=Math.round(outs[k]/tot*100);
+      return '<div style="margin-bottom:8px"><div class="s">'+esc(k)+' — <span dir="ltr">'+fmtNum(outs[k])+'</span> '+curShort()+' ('+pct+'%)</div><div style="background:#e8e4d8;border-radius:4px;height:8px;margin-top:3px"><div style="background:var(--red);height:8px;border-radius:4px;width:'+pct+'%"></div></div></div>'; }).join('')+'</div>'; }
+  const due=state.tasks.filter(t=>(t.date||'')<=todayStr()&&(t.date||'').slice(0,4)===yr);
+  const dDone=due.filter(t=>t.done).length;
+  h+='<h2 class="sec">الالتزام ببرامج الرعاية</h2><div class="card"><div class="s">'+dDone+' مهمة منجزة من '+due.length+' مهمة استحقت لحد النهارده في '+yr+' ('+(due.length?Math.round(dDone/due.length*100):0)+'%)</div></div>';
+  return h;
+}
+function reportText(){
+  const yr=state.reportsYear||String(new Date().getFullYear());
+  const yE=state.entries.filter(e=>(e.date||'').slice(0,4)===yr);
+  const s=sums(yE);
+  let t='تقرير '+state.farmName+' — '+yr+'\nإيراد: '+fmtNum(s.inn)+' | مصروف: '+fmtNum(s.out)+' | صافي: '+fmtNum(s.net)+' '+state.currency+'\n\nأداء المشاريع:\n';
+  state.projects.forEach(p=>{ const ss=sums(yE.filter(e=>e.projectId===p.id)); t+='- '+p.name+': صافي '+fmtNum(ss.net)+(p.capital>0?' | عائد '+Math.round(ss.net/p.capital*100)+'%':'')+'\n'; });
+  return t;
+}
+
 function viewMore(){
-  let h='<h2 class="sec">⚙️ إعدادات المزرعة</h2>'
+  let h='<div class="card" style="margin-bottom:10px"><button class="btn" id="go-reports">📊 التقارير السنوية</button></div>'
+    +'<h2 class="sec">⚙️ إعدادات المزرعة</h2>'
     +'<div class="card"><div class="field"><label>اسم المزرعة</label><input id="set-name" value="'+esc(state.farmName)+'"></div>'
     +'<div class="two"><div class="field"><label>العملة</label><select id="set-cur">'+CURRENCIES.map(c=>'<option'+(c===state.currency?' selected':'')+'>'+c+'</option>').join('')+'</select></div>'
     +'<div class="field"><label>وحدة المساحة</label><select id="set-area">'+AREA_UNITS.map(c=>'<option'+(c===state.areaUnit?' selected':'')+'>'+c+'</option>').join('')+'</select></div></div>'
@@ -639,7 +697,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.6)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.7)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
@@ -827,6 +885,13 @@ function bind(){
       +'<tr><td>علف شهري (×30)</td><td><span dir="ltr">'+fmtNum(Math.round(day*30))+'</span> كجم</td></tr>'
       +'<tr><td>شيكارة 25 كجم في الشهر</td><td><span dir="ltr">'+fmtNum(Math.ceil(day*30/25))+'</span> شيكارة</td></tr></table></div>'
       +'<div class="note">أرقام استرشادية.</div>';
+  };
+  const gr=document.getElementById('go-reports'); if(gr) gr.onclick=()=>{ view='reports'; render(); };
+  const ry=document.getElementById('r-year'); if(ry) ry.onchange=()=>{ state.reportsYear=ry.value; save(); render(); };
+  const rc=document.getElementById('r-copy'); if(rc) rc.onclick=()=>{
+    const t=reportText();
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(()=>alert('التقرير اتنسخ ✅'),()=>alert(t)); }
+    else alert(t);
   };
   const qa=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
   qa('qa-task',()=>{ modal={kind:'task'}; render(); });
