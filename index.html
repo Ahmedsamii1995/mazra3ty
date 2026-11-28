@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1b5e20">
+<title>مزرعتي — دفتر المزرعة</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#1b5e20; --green2:#2e7d32; --green3:#43a047; --mint:#e8f5e9;
+  --cream:#f7f5ef; --ink:#1c2b1c; --muted:#6b7a6b; --line:#dfe6da;
+  --red:#c62828; --amber:#f9a825; --card:#ffffff;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Cairo',system-ui,'Segoe UI',Tahoma,sans-serif;
+  background:var(--cream); color:var(--ink);
+  padding-bottom:76px;
+}
+header{
+  background:linear-gradient(135deg,var(--green),var(--green2));
+  color:#fff; padding:18px 16px 22px; border-radius:0 0 22px 22px;
+}
+header .farm{font-size:13px; opacity:.85}
+header h1{margin:2px 0 0; font-size:22px; font-weight:800}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:-14px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.05);
+}
+.card .num{font-size:24px;font-weight:800;color:var(--green)}
+.card .num.mny{font-size:19px}
+.card .lbl{font-size:13px;color:var(--muted)}
+.card.full{grid-column:1/-1}
+h2.sec{font-size:17px;font-weight:800;margin:22px 0 10px;display:flex;align-items:center;gap:8px}
+.row{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:10px;
+}
+.row .grow{flex:1;min-width:0}
+.row .t{font-weight:700;font-size:15px}
+.row .s{font-size:12.5px;color:var(--muted);margin-top:1px}
+.badge{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px;background:var(--mint);color:var(--green);white-space:nowrap}
+.badge.red{background:#ffebee;color:var(--red)}
+.badge.amber{background:#fff8e1;color:#8d6e00}
+.money-in{color:var(--green2);font-weight:800}
+.money-out{color:var(--red);font-weight:800}
+button{font-family:inherit;cursor:pointer}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:var(--green2);color:#fff;border:none;border-radius:14px;
+  padding:13px 18px;font-size:15px;font-weight:700;width:100%;
+}
+.btn.ghost{background:var(--mint);color:var(--green)}
+.btn.danger{background:#ffebee;color:var(--red)}
+.btn.sm{width:auto;padding:8px 14px;font-size:13.5px;border-radius:10px}
+.fab{
+  position:fixed;bottom:88px;left:16px;z-index:30;
+  width:56px;height:56px;border-radius:50%;border:none;
+  background:var(--green);color:#fff;font-size:26px;font-weight:700;
+  box-shadow:0 4px 14px rgba(27,94,32,.4);
+}
+nav{
+  position:fixed;bottom:0;right:0;left:0;z-index:40;
+  background:#fff;border-top:1px solid var(--line);
+  display:flex;justify-content:space-around;
+  padding:6px 2px calc(8px + env(safe-area-inset-bottom));
+}
+nav button{
+  background:none;border:none;display:flex;flex-direction:column;align-items:center;
+  gap:2px;font-size:11px;color:var(--muted);font-weight:700;padding:4px 8px;
+}
+nav button .ic{font-size:20px}
+nav button.on{color:var(--green)}
+.empty{
+  text-align:center;color:var(--muted);padding:34px 16px;
+  background:var(--card);border:1px dashed var(--line);border-radius:16px;font-size:14px;
+}
+.empty .big{font-size:34px;display:block;margin-bottom:8px}
+/* modal */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;
+  display:flex;align-items:flex-end;justify-content:center;
+}
+.sheet{
+  background:#fff;width:100%;max-width:640px;border-radius:22px 22px 0 0;
+  padding:18px 16px calc(20px + env(safe-area-inset-bottom));max-height:88vh;overflow-y:auto;
+}
+.sheet h3{margin:0 0 14px;font-size:18px;font-weight:800}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;font-weight:700;margin-bottom:5px;color:var(--ink)}
+.field input,.field select,.field textarea{
+  width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;
+  font-size:15px;font-family:inherit;background:#fbfbf8;color:var(--ink);
+}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--green3)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:flex;background:var(--cream);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:none;background:none;padding:9px;border-radius:9px;font-weight:700;font-size:14px;color:var(--muted)}
+.seg button.on{background:#fff;color:var(--green);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.check{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;flex-shrink:0}
+.check.done{background:var(--green2);border-color:var(--green2)}
+.row.done .t{text-decoration:line-through;color:var(--muted)}
+.note{font-size:12.5px;color:var(--muted);line-height:1.7}
+.divider{height:1px;background:var(--line);margin:18px 0}
+.totals{display:flex;gap:10px}
+.totals .card{flex:1;text-align:center}
+.onboard{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px;background:linear-gradient(160deg,#e8f5e9,#f7f5ef)}
+.onboard .logo{font-size:56px;text-align:center}
+.onboard h1{text-align:center;font-size:26px;margin:10px 0 4px}
+.onboard p{text-align:center;color:var(--muted);font-size:14px;margin:0 0 26px}
+textarea.bak{direction:ltr;font-size:11px;height:110px}
+.hidden{display:none!important}
+.chip{font-size:12px;background:var(--cream);border:1px solid var(--line);border-radius:10px;padding:2px 8px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+/* ================= دفتر المزرعة — مزرعتي ================= */
+const LS_KEY = 'mazra3ty.v1';
+const PROJECT_TYPES = {
+  field:   {label:'محصول حقلي', icon:'🌾', unit:'فدان'},
+  trees:   {label:'أشجار مثمرة', icon:'🌴', unit:'فدان'},
+  sheep:   {label:'أغنام وماعز', icon:'🐑', unit:'رأس'},
+  cattle:  {label:'أبقار وجاموس', icon:'🐄', unit:'رأس'},
+  poultry: {label:'دواجن', icon:'🐔', unit:'طير'},
+  bees:    {label:'نحل', icon:'🐝', unit:'خلية'},
+  nursery: {label:'مشتل', icon:'🌱', unit:'فدان'},
+  other:   {label:'تاني', icon:'📋', unit:''}
+};
+const UNITS = ['كجم','طن','لتر','شيكارة','كيس','عبوة','عدد','فدان'];
+const CURRENCIES = ['جنيه مصري','دولار','دينار','ريال'];
+const AREA_UNITS = ['فدان','هكتار','دونم','متر مربع'];
+
+let state = load();
+let view = 'home';
+let modal = null;       // {kind, ...}
+let selProject = null;
+
+function blank(){
+  return { v:1, farmName:'', currency:'جنيه مصري', areaUnit:'فدان',
+    projects:[], tasks:[], items:[], entries:[], seeded:false };
+}
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.v===1) return s; }catch(e){}
+  return blank();
+}
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtNum(n){ return (Math.round(n*100)/100).toLocaleString('en-US'); }
+function curShort(){ return state.currency==='جنيه مصري'?'جنيه':state.currency; }
+function fmtMoney(n){ return '<span dir="ltr">'+fmtNum(n)+'</span> '+curShort(); }
+function fmtDate(s){
+  if(!s) return '';
+  const t=todayStr(), d=new Date(s+'T00:00:00'), t0=new Date(t+'T00:00:00');
+  const diff=Math.round((d-t0)/86400000);
+  if(diff===0) return 'النهارده';
+  if(diff===1) return 'بكره';
+  if(diff===-1) return 'إمبارح';
+  return d.toLocaleDateString('ar-EG',{day:'numeric',month:'long'});
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- demo data ---------- */
+function seedDemo(){
+  const p1={id:uid(),name:'قمح',type:'field',size:5,start:todayStr()};
+  const p2={id:uid(),name:'نخيل',type:'trees',size:3,start:todayStr()};
+  const p3={id:uid(),name:'أغنام',type:'sheep',size:20,start:todayStr()};
+  state.projects=[p1,p2,p3];
+  const tm=new Date(); tm.setDate(tm.getDate()+1);
+  const tmr=tm.getFullYear()+'-'+String(tm.getMonth()+1).padStart(2,'0')+'-'+String(tm.getDate()).padStart(2,'0');
+  state.tasks=[
+    {id:uid(),title:'ري القمح',projectId:p1.id,date:todayStr(),done:false},
+    {id:uid(),title:'رشة مكافحة للنخيل',projectId:p2.id,date:todayStr(),done:false},
+    {id:uid(),title:'تطعيم الأغنام',projectId:p3.id,date:tmr,done:false}
+  ];
+  state.items=[
+    {id:uid(),name:'يوريا',cat:'أسمدة',qty:20,unit:'شيكارة',min:5},
+    {id:uid(),name:'علف تسمين',cat:'أعلاف',qty:500,unit:'كجم',min:100},
+    {id:uid(),name:'تقاوي قمح',cat:'تقاوي',qty:3,unit:'شيكارة',min:2}
+  ];
+  state.entries=[
+    {id:uid(),kind:'out',amount:4500,note:'شراء يوريا ٢٠ شيكارة',projectId:p1.id,date:todayStr()},
+    {id:uid(),kind:'in',amount:1200,note:'بيع ألبان',projectId:p3.id,date:todayStr()}
+  ];
+  if(!state.farmName) state.farmName='مزرعة النور';
+  state.seeded=true; save(); render();
+}
+
+/* ---------- computed ---------- */
+function projectById(id){ return state.projects.find(p=>p.id===id); }
+function monthEntries(){
+  const m=todayStr().slice(0,7);
+  return state.entries.filter(e=>(e.date||'').slice(0,7)===m);
+}
+function sums(list){
+  let inn=0,out=0;
+  list.forEach(e=>{ if(e.kind==='in') inn+=+e.amount||0; else out+=+e.amount||0; });
+  return {inn,out,net:inn-out};
+}
+function todaysTasks(){ return state.tasks.filter(t=>t.date<=todayStr() && !t.done); }
+
+/* ---------- render ---------- */
+function render(){
+  const app=document.getElementById('app');
+  if(!state.farmName){ app.innerHTML=viewOnboard(); return; }
+  let body='';
+  if(selProject){ body=viewProject(selProject); }
+  else if(view==='home') body=viewHome();
+  else if(view==='projects') body=viewProjects();
+  else if(view==='tasks') body=viewTasks();
+  else if(view==='store') body=viewStore();
+  else if(view==='money') body=viewMoney();
+  else if(view==='more') body=viewMore();
+  app.innerHTML = headerHtml() + '<div class="wrap">'+body+'</div>' + navHtml() + fabHtml() + (modal?modalHtml():'');
+  bind();
+}
+function headerHtml(){
+  const sub = selProject ? esc(projectById(selProject)?.name||'') :
+    ({home:'الرئيسية',projects:'المشاريع',tasks:'المهام',store:'المخازن',money:'الفلوس',more:'الإعدادات والنسخ'})[view];
+  return '<header><div class="wrap" style="padding:0"><div class="farm">'+esc(state.farmName)+'</div><h1>'+sub+'</h1></div></header>';
+}
+function navHtml(){
+  const items=[['home','🏠','الرئيسية'],['projects','🌾','المشاريع'],['tasks','✅','المهام'],['store','📦','المخازن'],['money','💰','الفلوس'],['more','⚙️','الإعدادات']];
+  return '<nav>'+items.map(i=>'<button data-nav="'+i[0]+'" class="'+(!selProject&&view===i[0]?'on':'')+'"><span class="ic">'+i[1]+'</span>'+i[2]+'</button>').join('')+'</nav>';
+}
+function fabHtml(){
+  if(selProject || view==='more') return '';
+  const map={projects:'➕',tasks:'➕',store:'➕',money:'➕'};
+  if(view==='home') return '';
+  return '<button class="fab" data-fab="'+view+'">+</button>';
+}
+
+function viewOnboard(){
+  return '<div class="onboard"><div class="logo">🌾</div>'
+    +'<h1>مزرعتي</h1><p>دفتر المزرعة كله في موبايلك: مشاريعك ومهامك ومخازنك وفلوسك.<br>شغال أوفلاين، وبياناتك على جهازك.</p>'
+    +'<div class="field"><label>اسم المزرعة</label><input id="ob-name" placeholder="مثال: مزرعة النور"></div>'
+    +'<button class="btn" id="ob-start">ابدأ</button>'
+    +'<div class="divider"></div>'
+    +'<button class="btn ghost" id="ob-demo">جرّب ببيانات تجريبية</button></div>';
+}
+
+function viewHome(){
+  const tt=todaysTasks();
+  const s=sums(monthEntries());
+  const low=state.items.filter(i=>i.min!=null && i.qty<=i.min);
+  let h='<div class="cards">'
+    +'<div class="card"><div class="num">'+tt.length+'</div><div class="lbl">مهمة مستحقة النهارده</div></div>'
+    +'<div class="card"><div class="num">'+state.projects.length+'</div><div class="lbl">مشروع شغال</div></div>'
+    +'<div class="card"><div class="num mny" style="color:'+(s.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(s.net)+'</div><div class="lbl">صافي الشهر ده</div></div>'
+    +'<div class="card"><div class="num" style="color:'+(low.length?'var(--red)':'var(--green)')+'">'+low.length+'</div><div class="lbl">صنف قرب يخلص</div></div>'
+    +'</div>';
+  h+='<h2 class="sec">📌 مهام النهارده</h2>';
+  if(!tt.length) h+='<div class="empty"><span class="big">🎉</span>مفيش مهام مستحقة. يومك فاضي!</div>';
+  else tt.slice(0,5).forEach(t=>{ h+=taskRow(t); });
+  h+='<h2 class="sec">⚡ حاجات سريعة</h2>'
+    +'<div class="two">'
+    +'<button class="btn ghost" id="qa-task">ضيف مهمة</button>'
+    +'<button class="btn ghost" id="qa-expense">سجل مصروف</button>'
+    +'</div><div style="height:10px"></div>'
+    +'<div class="two">'
+    +'<button class="btn ghost" id="qa-income">سجل إيراد</button>'
+    +'<button class="btn ghost" id="qa-item">ضيف صنف للمخزن</button>'
+    +'</div>';
+  if(!state.seeded && !state.projects.length && !state.tasks.length)
+    h+='<div class="divider"></div><button class="btn ghost" id="seed">عايز تجرب بسرعة؟ حط بيانات تجريبية</button>';
+  return h;
+}
+
+function viewProjects(){
+  let h='<h2 class="sec">🌾 مشاريع المزرعة</h2>';
+  if(!state.projects.length) h+='<div class="empty"><span class="big">🌱</span>لسه مفيش مشاريع.<br>ضيف أول مشروع من الزرار اللي تحت.</div>';
+  state.projects.forEach(p=>{
+    const ty=PROJECT_TYPES[p.type]||PROJECT_TYPES.other;
+    const es=sums(state.entries.filter(e=>e.projectId===p.id));
+    h+='<div class="row" data-open-project="'+p.id+'"><span style="font-size:24px">'+ty.icon+'</span>'
+      +'<div class="grow"><div class="t">'+esc(p.name)+'</div>'
+      +'<div class="s">'+ty.label+(p.size?' • '+p.size+' '+(ty.unit||state.areaUnit):'')+'</div></div>'
+      +'<span class="badge '+(es.net<0?'red':'')+'">'+fmtMoney(es.net)+'</span></div>';
+  });
+  return h;
+}
+
+function viewProject(id){
+  const p=projectById(id);
+  if(!p){ selProject=null; return viewProjects(); }
+  const ty=PROJECT_TYPES[p.type]||PROJECT_TYPES.other;
+  const pt=state.tasks.filter(t=>t.projectId===id);
+  const pe=state.entries.filter(e=>e.projectId===id);
+  const s=sums(pe);
+  let h='<button class="btn ghost sm" id="back-projects" style="margin-top:14px">→ كل المشاريع</button>'
+    +'<div class="card full" style="margin-top:12px"><div style="display:flex;gap:10px;align-items:center">'
+    +'<span style="font-size:30px">'+ty.icon+'</span>'
+    +'<div><div class="t" style="font-size:18px">'+esc(p.name)+'</div>'
+    +'<div class="s">'+ty.label+(p.size?' • '+p.size+' '+(ty.unit||state.areaUnit):'')+(p.start?' • بدأ '+fmtDate(p.start):'')+'</div></div></div>'
+    +'<div class="divider"></div>'
+    +'<div class="totals"><div class="card"><div class="num mny money-in">'+fmtMoney(s.inn)+'</div><div class="lbl">إيراد</div></div>'
+    +'<div class="card"><div class="num mny money-out">'+fmtMoney(s.out)+'</div><div class="lbl">مصروف</div></div>'
+    +'<div class="card"><div class="num mny" style="color:'+(s.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(s.net)+'</div><div class="lbl">صافي</div></div></div></div>';
+  h+='<h2 class="sec">✅ مهام المشروع</h2>';
+  if(!pt.length) h+='<div class="empty">مفيش مهام على المشروع ده.</div>';
+  pt.forEach(t=>{ h+=taskRow(t); });
+  h+='<button class="btn ghost" id="p-add-task" style="margin-top:6px">ضيف مهمة للمشروع</button>';
+  h+='<h2 class="sec">💰 فلوس المشروع</h2>';
+  if(!pe.length) h+='<div class="empty">مفيش فلوس مسجلة على المشروع ده.</div>';
+  pe.slice().reverse().slice(0,10).forEach(e=>{ h+=entryRow(e); });
+  h+='<div class="divider"></div><button class="btn danger" id="p-delete">امسح المشروع</button>';
+  return h;
+}
+
+function viewTasks(){
+  let h='<h2 class="sec">✅ كل المهام</h2>';
+  if(!state.tasks.length) h+='<div class="empty"><span class="big">📝</span>مفيش مهام. ضيف أول مهمة.</div>';
+  const sorted=state.tasks.slice().sort((a,b)=>(a.done-b.done)||(a.date||'').localeCompare(b.date||''));
+  let lastDay='';
+  sorted.forEach(t=>{
+    const d=fmtDate(t.date);
+    if(d!==lastDay){ h+='<div class="chip" style="margin:10px 0 6px">'+d+'</div>'; lastDay=d; }
+    h+=taskRow(t);
+  });
+  return h;
+}
+function taskRow(t){
+  const p=t.projectId?projectById(t.projectId):null;
+  return '<div class="row'+(t.done?' done':'')+'"><button class="check'+(t.done?' done':'')+'" data-toggle-task="'+t.id+'">'+(t.done?'✓':'')+'</button>'
+    +'<div class="grow"><div class="t">'+esc(t.title)+'</div>'
+    +'<div class="s">'+fmtDate(t.date)+(p?' • '+esc(p.name):'')+'</div></div>'
+    +'<button class="btn sm danger" data-del-task="'+t.id+'">مسح</button></div>';
+}
+
+function viewStore(){
+  let h='<h2 class="sec">📦 المخازن</h2>';
+  if(!state.items.length) h+='<div class="empty"><span class="big">📦</span>المخزن فاضي. ضيف أول صنف.</div>';
+  state.items.forEach(i=>{
+    const low=i.min!=null && i.qty<=i.min;
+    h+='<div class="row"><div class="grow"><div class="t">'+esc(i.name)+'</div>'
+      +'<div class="s">'+esc(i.cat||'')+'</div></div>'
+      +'<span class="badge'+(low?' red':'')+'">'+i.qty+' '+esc(i.unit)+(low?' • قرب يخلص':'')+'</span>'
+      +'<button class="btn sm ghost" data-adj-item="'+i.id+'">تعديل</button></div>';
+  });
+  return h;
+}
+
+function viewMoney(){
+  const s=sums(state.entries);
+  const ms=sums(monthEntries());
+  let h='<h2 class="sec">💰 الفلوس</h2>'
+    +'<div class="totals">'
+    +'<div class="card"><div class="num mny money-in">'+fmtMoney(ms.inn)+'</div><div class="lbl">إيراد الشهر</div></div>'
+    +'<div class="card"><div class="num mny money-out">'+fmtMoney(ms.out)+'</div><div class="lbl">مصروف الشهر</div></div>'
+    +'<div class="card"><div class="num mny" style="color:'+(ms.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(ms.net)+'</div><div class="lbl">صافي الشهر</div></div>'
+    +'</div>';
+  h+='<div class="card" style="margin-top:10px"><div class="s" style="font-size:13px;color:var(--muted)">من أول يوم: إيراد '+fmtMoney(s.inn)+' • مصروف '+fmtMoney(s.out)+' • صافي <b style="color:'+(s.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(s.net)+'</b></div></div>';
+  h+='<h2 class="sec">🧾 آخر الحركات</h2>';
+  if(!state.entries.length) h+='<div class="empty"><span class="big">🧾</span>مفيش حركات. سجل أول مصروف أو إيراد.</div>';
+  state.entries.slice().reverse().slice(0,30).forEach(e=>{ h+=entryRow(e); });
+  return h;
+}
+function entryRow(e){
+  const p=e.projectId?projectById(e.projectId):null;
+  return '<div class="row"><span style="font-size:20px">'+(e.kind==='in'?'⬆️':'⬇️')+'</span>'
+    +'<div class="grow"><div class="t">'+esc(e.note||(e.kind==='in'?'إيراد':'مصروف'))+'</div>'
+    +'<div class="s">'+fmtDate(e.date)+(p?' • '+esc(p.name):'')+'</div></div>'
+    +'<span class="'+(e.kind==='in'?'money-in':'money-out')+'"><span dir="ltr">'+(e.kind==='in'?'+':'−')+fmtNum(e.amount)+'</span> '+curShort()+'</span>'
+    +'<button class="btn sm danger" data-del-entry="'+e.id+'">مسح</button></div>';
+}
+
+function viewMore(){
+  let h='<h2 class="sec">⚙️ إعدادات المزرعة</h2>'
+    +'<div class="card"><div class="field"><label>اسم المزرعة</label><input id="set-name" value="'+esc(state.farmName)+'"></div>'
+    +'<div class="two"><div class="field"><label>العملة</label><select id="set-cur">'+CURRENCIES.map(c=>'<option'+(c===state.currency?' selected':'')+'>'+c+'</option>').join('')+'</select></div>'
+    +'<div class="field"><label>وحدة المساحة</label><select id="set-area">'+AREA_UNITS.map(c=>'<option'+(c===state.areaUnit?' selected':'')+'>'+c+'</option>').join('')+'</select></div></div>'
+    +'<button class="btn" id="set-save">احفظ</button></div>';
+  h+='<h2 class="sec">💾 النسخ الاحتياطي</h2>'
+    +'<div class="card"><div class="note">بياناتك محفوظة على الجهاز ده. خد نسخة احتياطية كل فترة عشان ماتضيعش لو الموبايل اتفرمت.</div><div style="height:10px"></div>'
+    +'<button class="btn ghost" id="bak-download">تنزيل نسخة احتياطية (ملف)</button><div style="height:8px"></div>'
+    +'<button class="btn ghost" id="bak-copy">نسخ النص الاحتياطي</button><div style="height:8px"></div>'
+    +'<div class="field"><label>استرجاع نسخة (الصق النص هنا)</label><textarea class="bak" id="bak-text" placeholder=\'{"v":1,...}\'></textarea></div>'
+    +'<button class="btn ghost" id="bak-restore">استرجع</button></div>';
+  h+='<h2 class="sec">🧪 تجربة</h2>'
+    +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
+    +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية أولى (v0.1)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  return h;
+}
+
+/* ---------- modal ---------- */
+function modalHtml(){
+  let inner='';
+  if(modal.kind==='project'){
+    inner='<h3>ضيف مشروع جديد</h3>'
+      +'<div class="field"><label>اسم المشروع</label><input id="m-name" placeholder="مثال: قمح، نخيل، أغنام"></div>'
+      +'<div class="field"><label>النوع</label><select id="m-type">'+Object.keys(PROJECT_TYPES).map(k=>'<option value="'+k+'">'+PROJECT_TYPES[k].icon+' '+PROJECT_TYPES[k].label+'</option>').join('')+'</select></div>'
+      +'<div class="two"><div class="field"><label>المساحة / العدد</label><input id="m-size" type="number" min="0" step="any" placeholder="0"></div>'
+      +'<div class="field"><label>تاريخ البداية</label><input id="m-start" type="date" value="'+todayStr()+'"></div></div>'
+      +'<button class="btn" id="m-save">ضيف المشروع</button>';
+  } else if(modal.kind==='task'){
+    inner='<h3>ضيف مهمة</h3>'
+      +'<div class="field"><label>المهمة</label><input id="m-title" placeholder="مثال: ري القمح"></div>'
+      +'<div class="two"><div class="field"><label>التاريخ</label><input id="m-date" type="date" value="'+todayStr()+'"></div>'
+      +'<div class="field"><label>المشروع (اختياري)</label><select id="m-project"><option value="">— من غير —</option>'+state.projects.map(p=>'<option value="'+p.id+'"'+(modal.projectId===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div></div>'
+      +'<button class="btn" id="m-save">ضيف المهمة</button>';
+  } else if(modal.kind==='item'){
+    inner='<h3>ضيف صنف للمخزن</h3>'
+      +'<div class="field"><label>اسم الصنف</label><input id="m-iname" placeholder="مثال: يوريا"></div>'
+      +'<div class="two"><div class="field"><label>النوع</label><input id="m-cat" placeholder="أسمدة، أعلاف، تقاوي..."></div>'
+      +'<div class="field"><label>الوحدة</label><select id="m-unit">'+UNITS.map(u=>'<option>'+u+'</option>').join('')+'</select></div></div>'
+      +'<div class="two"><div class="field"><label>الكمية الحالية</label><input id="m-qty" type="number" min="0" step="any" value="0"></div>'
+      +'<div class="field"><label>حد التنبيه (قرب يخلص)</label><input id="m-min" type="number" min="0" step="any" placeholder="اختياري"></div></div>'
+      +'<button class="btn" id="m-save">ضيف الصنف</button>';
+  } else if(modal.kind==='adj'){
+    const it=state.items.find(i=>i.id===modal.id);
+    inner='<h3>تعديل: '+esc(it?it.name:'')+'</h3>'
+      +'<div class="seg" id="m-dir"><button data-d="in" class="on">دخل المخزن ➕</button><button data-d="out">خرج منه ➖</button></div><div style="height:12px"></div>'
+      +'<div class="field"><label>الكمية ('+esc(it?it.unit:'')+') — الموجود دلوقتي: '+(it?it.qty:0)+'</label><input id="m-delta" type="number" min="0" step="any" value="0"></div>'
+      +'<button class="btn" id="m-save">سجّل</button>'
+      +'<div style="height:8px"></div><button class="btn danger" id="m-del-item">امسح الصنف خالص</button>';
+  } else if(modal.kind==='entry'){
+    const isIn=modal.dir==='in';
+    inner='<h3>'+(isIn?'سجل إيراد':'سجل مصروف')+'</h3>'
+      +'<div class="seg" id="m-kind"><button data-k="out" class="'+(isIn?'':'on')+'">مصروف ⬇️</button><button data-k="in" class="'+(isIn?'on':'')+'">إيراد ⬆️</button></div><div style="height:12px"></div>'
+      +'<div class="two"><div class="field"><label>المبلغ ('+esc(state.currency)+')</label><input id="m-amount" type="number" min="0" step="any" placeholder="0"></div>'
+      +'<div class="field"><label>التاريخ</label><input id="m-edate" type="date" value="'+todayStr()+'"></div></div>'
+      +'<div class="field"><label>البيان</label><input id="m-note" placeholder="مثال: شراء يوريا"></div>'
+      +'<div class="field"><label>المشروع (اختياري)</label><select id="m-eproject"><option value="">— عام —</option>'+state.projects.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select></div>'
+      +'<button class="btn" id="m-save">سجّل</button>';
+  }
+  return '<div class="overlay" id="ovl"><div class="sheet">'+inner+'<div style="height:10px"></div><button class="btn ghost" id="m-cancel">إلغاء</button></div></div>';
+}
+
+/* ---------- events ---------- */
+function bind(){
+  qsa('[data-nav]').forEach(b=>b.onclick=()=>{ selProject=null; view=b.dataset.nav; render(); });
+  const fab=document.querySelector('[data-fab]');
+  if(fab) fab.onclick=()=>openAdd(fab.dataset.fab);
+  const ovl=document.getElementById('ovl');
+  if(ovl) ovl.onclick=e=>{ if(e.target===ovl){ modal=null; render(); } };
+  const mc=document.getElementById('m-cancel'); if(mc) mc.onclick=()=>{ modal=null; render(); };
+  const ms=document.getElementById('m-save'); if(ms) ms.onclick=saveModal;
+  const md=document.getElementById('m-del-item'); if(md) md.onclick=()=>{ state.items=state.items.filter(i=>i.id!==modal.id); save(); modal=null; render(); };
+  qsa('#m-dir button').forEach(b=>b.onclick=()=>{ qsa('#m-dir button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); });
+  qsa('#m-kind button').forEach(b=>b.onclick=()=>{ qsa('#m-kind button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); });
+  qsa('[data-toggle-task]').forEach(b=>b.onclick=()=>{ const t=state.tasks.find(x=>x.id===b.dataset.toggleTask); t.done=!t.done; save(); render(); });
+  qsa('[data-del-task]').forEach(b=>b.onclick=()=>{ state.tasks=state.tasks.filter(x=>x.id!==b.dataset.delTask); save(); render(); });
+  qsa('[data-del-entry]').forEach(b=>b.onclick=()=>{ state.entries=state.entries.filter(x=>x.id!==b.dataset.delEntry); save(); render(); });
+  qsa('[data-adj-item]').forEach(b=>b.onclick=()=>{ modal={kind:'adj',id:b.dataset.adjItem}; render(); });
+  qsa('[data-open-project]').forEach(r=>r.onclick=()=>{ selProject=r.dataset.openProject; render(); });
+  const bp=document.getElementById('back-projects'); if(bp) bp.onclick=()=>{ selProject=null; view='projects'; render(); };
+  const pd=document.getElementById('p-delete'); if(pd) pd.onclick=()=>{ if(confirm('تمسح المشروع وكل مهامه وفلوسه؟')){ state.projects=state.projects.filter(p=>p.id!==selProject); state.tasks=state.tasks.filter(t=>t.projectId!==selProject); state.entries=state.entries.filter(e=>e.projectId!==selProject); selProject=null; save(); render(); } };
+  const pt=document.getElementById('p-add-task'); if(pt) pt.onclick=()=>{ modal={kind:'task',projectId:selProject}; render(); };
+  const qa=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
+  qa('qa-task',()=>{ modal={kind:'task'}; render(); });
+  qa('qa-expense',()=>{ modal={kind:'entry',dir:'out'}; render(); });
+  qa('qa-income',()=>{ modal={kind:'entry',dir:'in'}; render(); });
+  qa('qa-item',()=>{ modal={kind:'item'}; render(); });
+  qa('seed',seedDemo); qa('seed2',seedDemo);
+  qa('ob-demo',()=>{ state.farmName='مزرعة النور'; seedDemo(); });
+  qa('ob-start',()=>{ const v=document.getElementById('ob-name').value.trim(); if(!v){ alert('اكتب اسم المزرعة الأول'); return; } state.farmName=v; save(); render(); });
+  qa('set-save',()=>{ state.farmName=document.getElementById('set-name').value.trim()||state.farmName; state.currency=document.getElementById('set-cur').value; state.areaUnit=document.getElementById('set-area').value; save(); alert('اتحفظت ✅'); render(); });
+  qa('bak-download',downloadBackup);
+  qa('bak-copy',()=>{ const t=JSON.stringify(state); if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>alert('اتنسخ ✅')).catch(()=>prompt('انسخ النص ده:',t)); else prompt('انسخ النص ده:',t); });
+  qa('bak-restore',()=>{ try{ const s=JSON.parse(document.getElementById('bak-text').value); if(s&&s.v===1){ state=s; save(); alert('اترجعت النسخة ✅'); render(); } else alert('النص ده مش نسخة صحيحة'); }catch(e){ alert('النص ده مش نسخة صحيحة'); } });
+  qa('wipe',()=>{ if(confirm('هتمسح كل حاجة. متأكد؟')){ state=blank(); save(); render(); } });
+}
+function qsa(s){ return Array.from(document.querySelectorAll(s)); }
+function openAdd(v){
+  if(v==='projects') modal={kind:'project'};
+  else if(v==='tasks') modal={kind:'task'};
+  else if(v==='store') modal={kind:'item'};
+  else if(v==='money') modal={kind:'entry',dir:'out'};
+  render();
+}
+function val(id){ const el=document.getElementById(id); return el?el.value.trim():''; }
+function segVal(sel,attr){ const b=document.querySelector(sel+' button.on'); return b?b.dataset[attr]:null; }
+function saveModal(){
+  if(modal.kind==='project'){
+    const name=val('m-name'); if(!name){ alert('اكتب اسم المشروع'); return; }
+    state.projects.push({id:uid(),name,type:val('m-type'),size:parseFloat(val('m-size'))||0,start:val('m-start')});
+  } else if(modal.kind==='task'){
+    const title=val('m-title'); if(!title){ alert('اكتب المهمة'); return; }
+    state.tasks.push({id:uid(),title,date:val('m-date')||todayStr(),projectId:val('m-project')||null,done:false});
+  } else if(modal.kind==='item'){
+    const name=val('m-iname'); if(!name){ alert('اكتب اسم الصنف'); return; }
+    state.items.push({id:uid(),name,cat:val('m-cat'),unit:val('m-unit'),qty:parseFloat(val('m-qty'))||0,min:val('m-min')===''?null:parseFloat(val('m-min'))});
+  } else if(modal.kind==='adj'){
+    const d=parseFloat(val('m-delta'))||0; if(d<=0){ alert('اكتب كمية'); return; }
+    const it=state.items.find(i=>i.id===modal.id);
+    if(it){ it.qty=Math.max(0, Math.round(((segVal('#m-dir','d')==='in'? it.qty+d : it.qty-d))*1000)/1000); }
+  } else if(modal.kind==='entry'){
+    const a=parseFloat(val('m-amount'))||0; if(a<=0){ alert('اكتب المبلغ'); return; }
+    state.entries.push({id:uid(),kind:segVal('#m-kind','k')||'out',amount:a,note:val('m-note'),date:val('m-edate')||todayStr(),projectId:val('m-eproject')||null});
+  }
+  save(); modal=null; render();
+}
+function downloadBackup(){
+  const blob=new Blob([JSON.stringify(state,null,1)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='نسخة-احتياطية-مزرعتي-'+todayStr()+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- boot ---------- */
+if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
+  try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(e){}
+}
+if(location.search.indexOf('demo=1')>-1 && !localStorage.getItem(LS_KEY)){
+  state.farmName='مزرعة النور'; seedDemo();
+}
+const hv=location.hash.replace('#','');
+if(['home','projects','tasks','store','money','more'].indexOf(hv)>-1) view=hv;
+render();
+</script>
+</body>
+</html>
