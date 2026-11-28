@@ -161,6 +161,7 @@ function load(){
 function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function addDays(d,n){ const dt=new Date(d+'T00:00:00'); dt.setDate(dt.getDate()+n); return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'); }
 function fmtNum(n){ return (Math.round(n*100)/100).toLocaleString('en-US'); }
 function curShort(){ return state.currency==='جنيه مصري'?'جنيه':state.currency; }
 function fmtMoney(n){ return '<span dir="ltr">'+fmtNum(n)+'</span> '+curShort(); }
@@ -272,6 +273,8 @@ const ANIMAL_CATS={ sheep:['نعجة','كبش','حملة','خروف'], cattle:['
 const ANIMAL_STATUS=['نشط','حامل','ملقّحة','جاهز للبيع','مريض','مباع','نافق'];
 const MOTHER_CATS=['نعجة','بقرة','جاموسة'], SIRE_CATS=['كبش','ثور'], YOUNG_CATS=['حملة','خروف','عجل','عجلة'];
 /* ---------- التغذية اليومية (استرشادي) ---------- */
+const SYMPTOMS=['إسهال','إسهال بدم','حرارة عالية','سعال وصعوبة تنفس','سيلان لعاب وتقرحات الفم','انتفاخ البطن من الناحية الشمال','عرج','حكة وتساقط شعر','هزال رغم الأكل كويس','شحوب الأغشية (عين/لثة)','إجهاض أو احتباس مشيمة','ضرع سخن وحليب متغيّر','حبوب أو عقد على الجلد','عيون دامعة'];
+const DG_RULES=['كوكسيديا أو ديدان معوية: اعزل الحيوان واستشر البيطري على مطهر معوي وجرعة تجريع.','كوكسيديا أو تسمم معوي: حالة طارئة، كلم البيطري فورًا.','حمى قلاعية أو التهاب رئوي أو طاعون المجترات الصغيرة: اعزل الحيوان وقِس الحرارة واستشر البيطري.','التهاب رئوي: وفّر دفء وتهوية كويسة وابدأ علاج بيطري.','حمى قلاعية محتملة: عزل فوري وتطهير المكان وإبلاغ البيطري.','حبنية (انتفاخ غازي): حرّك الحيوان وخلّيه واقف على ميل، وكلم البيطري فورًا.','حمى قلاعية أو التهاب في الخُفّ: افحص الأخفاف واعزل الحيوان.','جرب أو قمل: رش طفيليات خارجية واعزل الحيوان عن القطيع.','ديدان داخلية: جرعة تجريع وقائية بعد استشارة البيطري.','أنيميا أو ديدان: تجريع + تحسين التغذية والمعادن.','بروسيلا محتملة: اعزل الأم وتخلّص من المشيمة بأمان وكلم البيطري فورًا، لأنها بتعدّي الإنسان.','التهاب ضرع: احلب الضرع كامل بشكل متكرر واستشر البيطري.','جدري أو عقدة جلدية: عزل وإبلاغ بيطري، والتحصين هو الوقاية.','التهاب ملتحمة (رمد): قطرات بعد استشارة البيطري وعزل عن الشمس القوية.'];
 const FEED_PROGRAMS={
   sheep:{rough:'تبن / دريس',cats:[
     ['كباش (فحول)',0.5,1.0],
@@ -327,7 +330,7 @@ function seedDemo(){
     {id:uid(),kind:'in',amount:9500,note:'بيع ٣ خراف',projectId:p3.id,date:ly+'-09-05'}
   ];
   state.animals=[
-    {id:uid(),projectId:p3.id,tag:'نعجة 1',cat:'نعجة',sex:'أنثى',weight:55,status:'حامل',birth:'2024-03-01'},
+    {id:uid(),projectId:p3.id,tag:'نعجة 1',cat:'نعجة',sex:'أنثى',weight:55,status:'حامل',birth:'2024-03-01',bredDate:'2026-09-20',expectedBirth:'2027-02-17'},
     {id:uid(),projectId:p3.id,tag:'نعجة 2',cat:'نعجة',sex:'أنثى',weight:48,status:'نشط',birth:'2024-05-10'},
     {id:uid(),projectId:p3.id,tag:'كبش 1',cat:'كبش',sex:'ذكر',weight:80,status:'نشط',birth:'2023-11-20'},
     {id:uid(),projectId:p3.id,tag:'خروف 1',cat:'خروف',sex:'ذكر',weight:35,status:'جاهز للبيع',birth:'2026-01-15'}
@@ -506,14 +509,41 @@ function viewProject(id){
       +'<div class="note" style="margin-bottom:8px">أمهات '+moth+' • فحول '+sire+' • صغار '+young+' • حوامل وملقّحات '+preg+(sick?' • <b style="color:var(--red)">مرضى '+sick+'</b>':'')+(ready?' • جاهز للبيع '+ready:'')+'</div>';
     an.forEach(a=>{
       h+='<div class="row"><div class="grow"><div class="t">'+esc(a.tag)+'</div>'
-        +'<div class="s">'+esc(a.cat||'')+(a.weight?' • '+a.weight+' كجم':'')+(a.birth?' • مواليد '+fmtDate(a.birth):'')+'</div></div>'
+        +'<div class="s">'+esc(a.cat||'')+(a.weight?' • '+a.weight+' كجم':'')+(a.birth?' • مواليد '+fmtDate(a.birth):'')+(a.expectedBirth?' • ولادة متوقعة '+fmtDate(a.expectedBirth):'')+'</div></div>'
         +'<span class="badge'+(a.status==='مريض'?' red':a.status==='جاهز للبيع'?' amber':'')+'">'+esc(a.status||'نشط')+'</span>'
+        +(MOTHER_CATS.indexOf(a.cat)>-1?(a.status==='حامل'?'<button class="btn sm" data-an-birth="'+a.id+'">ولدت</button>':a.status==='ملقّحة'?'<button class="btn sm ghost" data-an-preg="'+a.id+'">حامل مؤكد</button><button class="btn sm ghost" data-an-nopreg="'+a.id+'">مش حامل</button>':'<button class="btn sm ghost" data-an-breed="'+a.id+'">🐣 لقّحت</button>'):'')
+        +(a.status==='مريض'?'<button class="btn sm ghost" data-an-cured="'+a.id+'">شفي ✅</button>':'<button class="btn sm ghost" data-an-sick="'+a.id+'">🩺 مريض</button>')
         +'<button class="btn sm ghost" data-an-edit="'+a.id+'">تعديل</button>'
         +'<button class="btn sm ghost" data-an-sell="'+a.id+'">بيع</button>'
         +'<button class="btn sm danger" data-an-del="'+a.id+'">🗑</button></div>';
     });
     if(!an.length) h+='<div class="empty">مفيش حيوانات مسجلة. ضيف أول حيوان في القطيع.</div>';
     h+='<button class="btn" id="p-add-animal" style="margin-top:4px">➕ ضيف حيوان</button>';
+  }
+  if(FEED_PROGRAMS[p.type]){
+    const moms=liveAnimals(p.id).filter(a=>MOTHER_CATS.indexOf(a.cat)>-1);
+    const pregs=moms.filter(a=>a.status==='حامل'), breds=moms.filter(a=>a.status==='ملقّحة'), open=moms.filter(a=>a.status!=='حامل'&&a.status!=='ملقّحة');
+    const bths=(state.births||[]).filter(b=>b.projectId===p.id).slice().sort((x,y)=>x.date<y.date?1:-1);
+    h+='<h2 class="sec">🐣 التلقيح والولادات</h2>'
+      +'<div class="note" style="margin-bottom:8px">حوامل مؤكد <b>'+pregs.length+'</b> • ملقّحات <b>'+breds.length+'</b> • جاهزة للتلقيح <b>'+open.length+'</b><br>دورة الشياع كل 17 يوم تقريبًا، ومدة الحمل '+(p.type==='cattle'?'حوالي 283 يوم (9 شهور ونص)':'حوالي 150 يوم (5 شهور)')+'. افحص الحمل بعد 40 يوم من التلقيح. الأرقام استرشادية.</div>';
+    if(pregs.length){
+      h+='<div class="s" style="margin:8px 0 4px;font-weight:700">ولادات متوقعة:</div>';
+      pregs.forEach(a=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(a.tag)+'</div><div class="s">متوقع '+(a.expectedBirth?fmtDate(a.expectedBirth):'غير محدد')+'</div></div></div>'; });
+    }
+    if(bths.length){
+      h+='<div class="s" style="margin:8px 0 4px;font-weight:700">سجل الولادات:</div>';
+      bths.slice(0,5).forEach(b=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(b.tag)+'</div><div class="s">ولدت '+fmtDate(b.date)+'</div></div></div>'; });
+    }
+    if(!pregs.length&&!breds.length&&!bths.length) h+='<div class="empty">مفيش تلقيحات مسجلة لسه. من صف أي أم في القطيع اضغط «لقّحت».</div>';
+    const sickL=liveAnimals(p.id).filter(a=>a.status==='مريض');
+    h+='<h2 class="sec">🩺 الصحة</h2>';
+    if(sickL.length){
+      h+='<div class="s" style="margin-bottom:4px;font-weight:700;color:var(--red)">تحت العلاج ('+sickL.length+'):</div>';
+      sickL.forEach(a=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(a.tag)+'</div><div class="s">مريض من '+(a.sickDate?fmtDate(a.sickDate):'غير محدد')+'</div></div></div>'; });
+    } else h+='<div class="note" style="margin-bottom:8px">مفيش حيوانات مريضة حاليًا ✅</div>';
+    h+='<div class="card"><div class="s" style="margin-bottom:6px;font-weight:700">دليل الأمراض بالأعراض (استرشادي، والتشخيص للبيطري):</div>'
+      + SYMPTOMS.map((s2,i)=>'<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-dg="'+i+'"><div class="grow s">'+s2+'</div></label>').join('')
+      +'<button class="btn" id="dg-go" style="margin-top:8px">شوف الأمراض المحتملة</button><div id="dg-out" style="margin-top:10px"></div></div>';
   }
   h+='<h2 class="sec">✅ مهام المشروع</h2>';
   if(!pt.length) h+='<div class="empty">مفيش مهام على المشروع ده.</div>';
@@ -697,7 +727,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.7)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.8)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
@@ -926,6 +956,14 @@ function bind(){
   qa('p-add-animal',()=>{ modal={kind:'animal'}; render(); });
   qsa('[data-an-edit]').forEach(b=>b.onclick=()=>{ modal={kind:'anedit',id:b.dataset.anEdit}; render(); });
   qsa('[data-an-sell]').forEach(b=>b.onclick=()=>{ modal={kind:'sell',id:b.dataset.anSell}; render(); });
+  qsa('[data-an-breed]').forEach(b=>b.onclick=()=>{ const a=state.animals.find(x=>x.id===b.dataset.anBreed); if(!a)return; a.status='ملقّحة'; a.bredDate=todayStr(); state.tasks.push({id:uid(),title:'فحص حمل '+a.tag,date:addDays(todayStr(),40),projectId:a.projectId,done:false}); save(); render(); });
+  qsa('[data-an-preg]').forEach(b=>b.onclick=()=>{ const a=state.animals.find(x=>x.id===b.dataset.anPreg); if(!a)return; const p=state.projects.find(x=>x.id===a.projectId); const gest=(p&&p.type==='cattle')?283:150; a.status='حامل'; a.expectedBirth=addDays(a.bredDate||todayStr(),gest); state.tasks.push({id:uid(),title:'ولادة متوقعة '+a.tag,date:a.expectedBirth,projectId:a.projectId,done:false}); save(); render(); });
+  qsa('[data-an-nopreg]').forEach(b=>b.onclick=()=>{ const a=state.animals.find(x=>x.id===b.dataset.anNopreg); if(!a)return; a.status='نشط'; delete a.bredDate; save(); render(); });
+  qsa('[data-an-birth]').forEach(b=>b.onclick=()=>{ const a=state.animals.find(x=>x.id===b.dataset.anBirth); if(!a)return; if(!state.births) state.births=[]; state.births.push({id:uid(),projectId:a.projectId,animalId:a.id,tag:a.tag,date:todayStr()}); a.status='نشط'; a.lastBirth=todayStr(); delete a.bredDate; delete a.expectedBirth; save(); alert('مبروك! 🎉 سجّل المواليد من زر «ضيف حيوان»'); render(); });
+  qsa('[data-an-sick]').forEach(b=>b.onclick=()=>{ const a=state.animals.find(x=>x.id===b.dataset.anSick); if(!a)return; a.status='مريض'; a.sickDate=todayStr(); save(); render(); });
+  qsa('[data-an-cured]').forEach(b=>b.onclick=()=>{ const a=state.animals.find(x=>x.id===b.dataset.anCured); if(!a)return; a.status='نشط'; delete a.sickDate; save(); render(); });
+  qa('dg-go',()=>{ const sel=Array.from(document.querySelectorAll('input[data-dg]:checked')).map(c=>+c.dataset.dg); const out=document.getElementById('dg-out'); if(!out)return; if(!sel.length){ out.innerHTML='<div class="note">اختار الأعراض الظاهرة الأول.</div>'; return; } out.innerHTML=sel.map(i=>'<div class="card" style="margin-bottom:6px"><div class="t">'+SYMPTOMS[i]+'</div><div class="s" style="margin-top:2px">'+DG_RULES[i]+'</div></div>').join('')+'<div class="note">القائمة استرشادية فقط، والتشخيص والعلاج من البيطري.</div>'; });
+
   qsa('[data-an-del]').forEach(b=>b.onclick=()=>{ if(confirm('تمسح الحيوان ده نهائي؟')){ state.animals=state.animals.filter(x=>x.id!==b.dataset.anDel); save(); render(); } });
   // دراسة الجدوى
   qsa('.feas-in').forEach(el=>el.addEventListener('input',feasLive));
