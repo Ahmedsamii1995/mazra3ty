@@ -371,7 +371,7 @@ function render(){
 }
 function headerHtml(){
   const sub = selProject ? esc(projectById(selProject)?.name||'') :
-    ({home:'الرئيسية',projects:'المشاريع',tasks:'المهام',store:'المخازن',money:'الفلوس',feas:'دراسة الجدوى',more:'الإعدادات والنسخ'})[view];
+    ({home:'الرئيسية',projects:'المشاريع',tasks:'المهام',store:'المخازن',money:'الفلوس',feas:'دراسة الجدوى',more:'الإعدادات والنسخ',reports:'التقارير'})[view];
   return '<header><div class="wrap" style="padding:0"><div class="farm">'+esc(state.farmName)+'</div><h1>'+sub+'</h1></div></header>';
 }
 function navHtml(){
@@ -379,7 +379,7 @@ function navHtml(){
   return '<nav>'+items.map(i=>'<button data-nav="'+i[0]+'" class="'+(!selProject&&view===i[0]?'on':'')+'"><span class="ic">'+i[1]+'</span>'+i[2]+'</button>').join('')+'</nav>';
 }
 function fabHtml(){
-  if(selProject || view==='more' || view==='feas') return '';
+  if(selProject || view==='more' || view==='feas' || view==='reports') return '';
   const map={projects:'➕',tasks:'➕',store:'➕',money:'➕'};
   if(view==='home') return '';
   return '<button class="fab" data-fab="'+view+'">+</button>';
