@@ -271,6 +271,31 @@ const PEST_PROGRAMS={
 const ANIMAL_CATS={ sheep:['نعجة','كبش','حملة','خروف'], cattle:['بقرة','جاموسة','عجل','عجلة','ثور'] };
 const ANIMAL_STATUS=['نشط','حامل','ملقّحة','جاهز للبيع','مريض','مباع','نافق'];
 const MOTHER_CATS=['نعجة','بقرة','جاموسة'], SIRE_CATS=['كبش','ثور'], YOUNG_CATS=['حملة','خروف','عجل','عجلة'];
+/* ---------- التغذية اليومية (استرشادي) ---------- */
+const FEED_PROGRAMS={
+  sheep:{rough:'تبن / دريس',cats:[
+    ['كباش (فحول)',0.5,1.0],
+    ['نعاج جافة / أول الحمل',0.3,0.8],
+    ['نعاج آخر 6 أسابيع حمل',0.6,1.0],
+    ['نعاج مرضعات',0.7,1.2],
+    ['مواليد رضيعة (حتى 3 شهور)',0.2,0.3],
+    ['ذكور تسمين بعد الفطام',0.8,1.0],
+    ['إناث شابة للتربية',0.4,0.8]]},
+  cattle:{rough:'سيلاج / برسيم',cats:[
+    ['أبقار أو جاموس حلابة',6,25],
+    ['أبقار أو جاموس عجولة (جافة)',3,15],
+    ['عجول تسمين',8,10],
+    ['عجول صغيرة (حتى 6 شهور)',1,5],
+    ['ثيران',5,18]]}
+};
+const FEED_POULTRY=[['بادئ (1-3 أسابيع)',15],['نامي (4-5 أسابيع)',90],['نهائي (6-7 أسابيع)',180],['بياض',110]];
+function feedPrefill(p){
+  const an=animalsOf(p.id).filter(a=>a.status!=='مباع'&&a.status!=='نافق');
+  const cnt=(cats,st)=>an.filter(a=>cats.includes(a.cat)&&(!st||st.includes(a.status))).length;
+  if(p.type==='sheep') return [cnt(['كبش']), cnt(MOTHER_CATS,['نشط','ملقّحة']), cnt(MOTHER_CATS,['حامل']), 0, cnt(['خروف']), 0, cnt(['حملة'])];
+  if(p.type==='cattle') return [cnt(['بقرة','جاموسة'],['نشط','ملقّحة']), cnt(['بقرة','جاموسة'],['حامل']), cnt(['عجل']), cnt(['عجلة']), cnt(['ثور'])];
+  return [];
+}
 function animalsOf(pid){ return state.animals.filter(a=>a.projectId===pid); }
 function liveAnimals(pid){ return animalsOf(pid).filter(a=>a.status!=='مباع'&&a.status!=='نافق'); }
 function isLivestock(p){ return p && (p.type==='sheep'||p.type==='cattle'); }
@@ -493,6 +518,22 @@ function viewProject(id){
   if(!pt.length) h+='<div class="empty">مفيش مهام على المشروع ده.</div>';
   pt.forEach(t=>{ h+=taskRow(t); });
   h+='<button class="btn ghost" id="p-add-task" style="margin-top:6px">ضيف مهمة للمشروع</button>';
+  if(FEED_PROGRAMS[p.type]){
+    const fp=FEED_PROGRAMS[p.type]; const pre=feedPrefill(p);
+    h+='<h2 class="sec">🌾 التغذية اليومية</h2>'
+      +'<div class="note" style="margin-bottom:8px">الأعداد اتعبّت من سجلات القطيع، عدّلها براحتك. الكميات استرشادية لحد مراجعة الدكتور البيطري. مية نضيفة متوفرة دايمًا، وأي تغيير في العلف يتدرج خلال 7-10 أيام.</div>'
+      +'<div class="card">'
+      + fp.cats.map((c,i)=>'<div class="two" style="align-items:center;margin-bottom:6px"><div class="s">'+c[0]+'<br><span style="color:var(--muted);font-size:11px">'+c[1]+' كجم مركزة + '+c[2]+' كجم '+fp.rough+' / رأس / يوم</span></div><div class="field" style="margin:0"><input id="feed-'+i+'" type="number" min="0" step="1" value="'+pre[i]+'"></div></div>').join('')
+      +'<button class="btn" id="p-feed" style="margin-top:6px">احسب العلف اليومي</button><div id="feed-out" style="margin-top:10px"></div></div>';
+  }
+  if(p.type==='poultry'){
+    h+='<h2 class="sec">🌾 التغذية اليومية</h2>'
+      +'<div class="note" style="margin-bottom:8px">كميات استرشادية لحد مراجعة الدكتور البيطري.</div>'
+      +'<div class="card">'
+      +'<div class="two"><div class="field"><label>عدد الطيور</label><input id="feed-n" type="number" min="0" step="1" value="'+(p.size||0)+'"></div>'
+      +'<div class="field"><label>المرحلة</label><select id="feed-stage">'+FEED_POULTRY.map((s,i)=>'<option value="'+i+'">'+s[0]+' ('+s[1]+' جم/طائر/يوم)</option>').join('')+'</select></div></div>'
+      +'<button class="btn" id="p-feed-p">احسب العلف</button><div id="feed-out" style="margin-top:10px"></div></div>';
+  }
   h+='<h2 class="sec">💰 فلوس المشروع</h2>'
     +'<button class="btn ghost" id="p-capital" style="margin-bottom:8px">🏦 رأس المال المستثمر: '+(p.capital?fmtNum(p.capital)+' '+curShort():'حدده هنا')+'</button>';
   if(!pe.length) h+='<div class="empty">مفيش فلوس مسجلة على المشروع ده.</div>';
@@ -598,7 +639,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.5)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.6)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
@@ -767,6 +808,26 @@ function bind(){
   const pt=document.getElementById('p-add-task'); if(pt) pt.onclick=()=>{ modal={kind:'task',projectId:selProject}; render(); };
   const pc=document.getElementById('p-capital'); if(pc) pc.onclick=()=>{ modal={kind:'pcap',id:selProject}; render(); };
   const my=document.getElementById('m-year'); if(my) my.onchange=()=>{ state.moneyYear=my.value; save(); render(); };
+  const pf=document.getElementById('p-feed'); if(pf) pf.onclick=()=>{
+    const fp=FEED_PROGRAMS[projectById(selProject).type];
+    let tc=0,tr=0,rows='';
+    fp.cats.forEach((c,i)=>{ const n=parseFloat(document.getElementById('feed-'+i).value)||0; const cc=Math.round(n*c[1]*10)/10, rr=Math.round(n*c[2]*10)/10; tc+=cc; tr+=rr;
+      rows+='<tr><td>'+c[0]+' ('+n+')</td><td><span dir="ltr">'+fmtNum(cc)+'</span></td><td><span dir="ltr">'+fmtNum(rr)+'</span></td></tr>'; });
+    document.getElementById('feed-out').innerHTML='<div style="overflow-x:auto"><table class="tbl"><tr><th>الفئة</th><th>مركزة كجم/يوم</th><th>'+fp.rough+' كجم/يوم</th></tr>'+rows
+      +'<tr><td><b>الإجمالي اليومي</b></td><td><b>'+fmtNum(Math.round(tc*10)/10)+'</b></td><td><b>'+fmtNum(Math.round(tr*10)/10)+'</b></td></tr>'
+      +'<tr><td>الإجمالي الشهري (×30)</td><td>'+fmtNum(Math.round(tc*30))+'</td><td>'+fmtNum(Math.round(tr*30))+'</td></tr></table></div>'
+      +'<div class="note">المركزة الشهرية ≈ '+fmtNum(Math.ceil(tc*30/50))+' شيكارة 50 كجم. أرقام استرشادية.</div>';
+  };
+  const pfp=document.getElementById('p-feed-p'); if(pfp) pfp.onclick=()=>{
+    const n=parseFloat(document.getElementById('feed-n').value)||0;
+    const st=FEED_POULTRY[parseInt(document.getElementById('feed-stage').value)||0];
+    const day=Math.round(n*st[1]/100)/10;
+    document.getElementById('feed-out').innerHTML='<div style="overflow-x:auto"><table class="tbl"><tr><th>البند</th><th>الكمية</th></tr>'
+      +'<tr><td>علف يومي ('+st[0]+'، '+st[1]+' جم/طائر)</td><td><span dir="ltr">'+fmtNum(day)+'</span> كجم</td></tr>'
+      +'<tr><td>علف شهري (×30)</td><td><span dir="ltr">'+fmtNum(Math.round(day*30))+'</span> كجم</td></tr>'
+      +'<tr><td>شيكارة 25 كجم في الشهر</td><td><span dir="ltr">'+fmtNum(Math.ceil(day*30/25))+'</span> شيكارة</td></tr></table></div>'
+      +'<div class="note">أرقام استرشادية.</div>';
+  };
   const qa=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
   qa('qa-task',()=>{ modal={kind:'task'}; render(); });
   qa('qa-expense',()=>{ modal={kind:'entry',dir:'out'}; render(); });
