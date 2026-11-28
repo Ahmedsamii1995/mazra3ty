@@ -117,6 +117,11 @@ nav button.on{color:var(--green)}
 textarea.bak{direction:ltr;font-size:11px;height:110px}
 .hidden{display:none!important}
 .chip{font-size:12px;background:var(--cream);border:1px solid var(--line);border-radius:10px;padding:2px 8px;color:var(--muted)}
+.tpl-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tpl-row button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;color:var(--green)}
+.tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.tbl th,.tbl td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.tbl th{color:var(--muted);font-size:12px;background:var(--cream)}
 </style>
 </head>
 <body>
@@ -146,10 +151,10 @@ let selProject = null;
 
 function blank(){
   return { v:1, farmName:'', currency:'جنيه مصري', areaUnit:'فدان',
-    projects:[], tasks:[], items:[], entries:[], seeded:false };
+    projects:[], tasks:[], items:[], entries:[], studies:[], seeded:false };
 }
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.v===1) return s; }catch(e){}
+  try{ const s = JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.v===1){ s.studies=s.studies||[]; return s; } }catch(e){}
   return blank();
 }
 function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
@@ -191,6 +196,9 @@ function seedDemo(){
     {id:uid(),kind:'out',amount:4500,note:'شراء يوريا ٢٠ شيكارة',projectId:p1.id,date:todayStr()},
     {id:uid(),kind:'in',amount:1200,note:'بيع ألبان',projectId:p3.id,date:todayStr()}
   ];
+  state.studies=[
+    {id:uid(),name:'نخيل 100 شجرة (أرقام استرشادية)',size:100,unit:'شجرة',setup:150,cost:120,rev:400,years:10}
+  ];
   if(!state.farmName) state.farmName='مزرعة النور';
   state.seeded=true; save(); render();
 }
@@ -219,21 +227,22 @@ function render(){
   else if(view==='tasks') body=viewTasks();
   else if(view==='store') body=viewStore();
   else if(view==='money') body=viewMoney();
+  else if(view==='feas') body=viewFeas();
   else if(view==='more') body=viewMore();
   app.innerHTML = headerHtml() + '<div class="wrap">'+body+'</div>' + navHtml() + fabHtml() + (modal?modalHtml():'');
   bind();
 }
 function headerHtml(){
   const sub = selProject ? esc(projectById(selProject)?.name||'') :
-    ({home:'الرئيسية',projects:'المشاريع',tasks:'المهام',store:'المخازن',money:'الفلوس',more:'الإعدادات والنسخ'})[view];
+    ({home:'الرئيسية',projects:'المشاريع',tasks:'المهام',store:'المخازن',money:'الفلوس',feas:'دراسة الجدوى',more:'الإعدادات والنسخ'})[view];
   return '<header><div class="wrap" style="padding:0"><div class="farm">'+esc(state.farmName)+'</div><h1>'+sub+'</h1></div></header>';
 }
 function navHtml(){
-  const items=[['home','🏠','الرئيسية'],['projects','🌾','المشاريع'],['tasks','✅','المهام'],['store','📦','المخازن'],['money','💰','الفلوس'],['more','⚙️','الإعدادات']];
+  const items=[['home','🏠','الرئيسية'],['projects','🌾','المشاريع'],['tasks','✅','المهام'],['store','📦','المخازن'],['money','💰','الفلوس'],['feas','🧮','الجدوى'],['more','⚙️','الإعدادات']];
   return '<nav>'+items.map(i=>'<button data-nav="'+i[0]+'" class="'+(!selProject&&view===i[0]?'on':'')+'"><span class="ic">'+i[1]+'</span>'+i[2]+'</button>').join('')+'</nav>';
 }
 function fabHtml(){
-  if(selProject || view==='more') return '';
+  if(selProject || view==='more' || view==='feas') return '';
   const map={projects:'➕',tasks:'➕',store:'➕',money:'➕'};
   if(view==='home') return '';
   return '<button class="fab" data-fab="'+view+'">+</button>';
@@ -436,6 +445,75 @@ function modalHtml(){
   return '<div class="overlay" id="ovl"><div class="sheet">'+inner+'<div style="height:10px"></div><button class="btn ghost" id="m-cancel">إلغاء</button></div></div>';
 }
 
+/* ---------- دراسة الجدوى ---------- */
+const FEAS_TEMPLATES = [
+  {name:'نخيل', icon:'🌴', unit:'شجرة', size:100, setup:150, cost:120, rev:400, years:10},
+  {name:'قمح', icon:'🌾', unit:'فدان', size:5, setup:2000, cost:15000, rev:22000, years:1},
+  {name:'طماطم', icon:'🍅', unit:'فدان', size:1, setup:25000, cost:45000, rev:70000, years:1},
+  {name:'أغنام', icon:'🐑', unit:'رأس', size:30, setup:6000, cost:3500, rev:5200, years:5},
+  {name:'عجول تسمين', icon:'🐄', unit:'رأس', size:10, setup:55000, cost:45000, rev:75000, years:1}
+];
+function viewFeas(){
+  let h='<div class="card" style="margin-top:-14px">'
+    +'<div style="font-weight:800;font-size:17px;margin-bottom:4px">🧮 دراسة جدوى مبدئية</div>'
+    +'<div class="note" style="margin-bottom:10px">احسب قبل ما تصرف: المشروع هيكلفك كام، هيقبضك كام في السنة، وفلوسك هترجع إمتى.<br>⚠️ الأرقام الجاهزة استرشادية بس، عدّلها على حسب أسعار بلدك واسأل مهندس زراعي.</div>';
+  h+='<div class="tpl-row">'+FEAS_TEMPLATES.map((t,i)=>'<button data-feas-tpl="'+i+'">'+t.icon+' '+t.name+'</button>').join('')+'</div>';
+  h+='<div class="field"><label>اسم الدراسة</label><input id="f-name" class="feas-in" placeholder="مثال: نخيل البستان الغربي"></div>'
+    +'<div class="two"><div class="field"><label>عدد الوحدات</label><input id="f-size" class="feas-in" type="number" min="0" step="any" value="100"></div>'
+    +'<div class="field"><label>الوحدة</label><input id="f-unit" class="feas-in" placeholder="شجرة / فدان / رأس"></div></div>'
+    +'<div class="field"><label>تكلفة التأسيس للوحدة ('+esc(curShort())+')، بتتدفع مرة واحدة في الأول</label><input id="f-setup" class="feas-in" type="number" min="0" step="any" value="0"></div>'
+    +'<div class="two"><div class="field"><label>مصاريف السنة للوحدة ('+esc(curShort())+')</label><input id="f-cost" class="feas-in" type="number" min="0" step="any" value="0"></div>'
+    +'<div class="field"><label>إيرادات السنة للوحدة ('+esc(curShort())+')</label><input id="f-rev" class="feas-in" type="number" min="0" step="any" value="0"></div></div>'
+    +'<div class="field"><label>عدد السنين</label><input id="f-years" class="feas-in" type="number" min="1" max="30" step="1" value="10"></div>'
+    +'<div id="feas-result"></div>'
+    +'<button class="btn" id="f-save" style="margin-top:12px">احفظ الدراسة</button>'
+    +'</div>';
+  if(state.studies.length){
+    h+='<h2 class="sec">📁 الدراسات المحفوظة</h2>';
+    state.studies.forEach(s=>{
+      const c=feasCalc(s);
+      h+='<div class="row"><div class="grow"><div class="t">'+esc(s.name)+'</div>'
+        +'<div class="s">'+esc(fmtNum(s.size)+' '+(s.unit||''))+' · الاسترداد: '+c.paybackTxt+' · العائد: '+c.roiTxt+'</div></div>'
+        +'<button class="btn sm ghost" data-feas-open="'+s.id+'">افتح</button>'
+        +'<button class="btn sm danger" data-feas-del="'+s.id+'">🗑</button></div>';
+    });
+  }
+  return h;
+}
+function feasRead(){
+  return { name:val('f-name'), size:parseFloat(val('f-size'))||0, unit:val('f-unit'),
+    setup:parseFloat(val('f-setup'))||0, cost:parseFloat(val('f-cost'))||0,
+    rev:parseFloat(val('f-rev'))||0, years:parseInt(val('f-years'),10)||10 };
+}
+function feasCalc(o){
+  const size=+o.size||0, setup=(+o.setup||0)*size, cost=(+o.cost||0)*size, rev=(+o.rev||0)*size;
+  const years=Math.min(30,Math.max(1,Math.round(+o.years||10)));
+  const net=rev-cost;
+  const payback=(net>0&&setup>0)?setup/net:null;
+  const roi=setup>0?((net*years-setup)/setup)*100:0;
+  return {setup,cost,rev,net,years,roi,
+    paybackTxt: setup<=0?'—':(payback===null?'مش هترجع بالأرقام دي':(payback<1?(Math.max(1,Math.round(payback*12))+' شهر'):(fmtNum(Math.round(payback*10)/10)+' سنة'))),
+    roiTxt: fmtNum(Math.round(roi))+'%'};
+}
+function feasResultHtml(o){
+  const c=feasCalc(o);
+  let h='<div class="cards" style="margin-top:4px">'
+   +'<div class="card"><div class="num mny">'+fmtMoney(c.setup)+'</div><div class="lbl">التأسيس كله</div></div>'
+   +'<div class="card"><div class="num mny" style="color:'+(c.net>=0?'var(--green2)':'var(--red)')+'">'+fmtMoney(c.net)+'</div><div class="lbl">صافي السنة</div></div>'
+   +'<div class="card"><div class="num" style="font-size:20px">'+c.paybackTxt+'</div><div class="lbl">فلوسك ترجع بعد</div></div>'
+   +'<div class="card"><div class="num" style="color:'+(c.roi>=0?'var(--green2)':'var(--red)')+'">'+c.roiTxt+'</div><div class="lbl">العائد في '+c.years+' سنة</div></div></div>';
+  h+='<div class="note" style="margin:12px 0 0">كل الأرقام بال'+esc(curShort())+'</div>'
+  +'<table class="tbl"><tr><th>السنة</th><th>إيرادات</th><th>مصاريف</th><th>صافي</th><th>الرصيد</th></tr>';
+  let cum=-c.setup;
+  for(let y=1;y<=c.years;y++){
+    cum+=c.net;
+    h+='<tr><td>'+y+'</td><td><span dir="ltr">'+fmtNum(c.rev)+'</span></td><td><span dir="ltr">'+fmtNum(c.cost)+'</span></td><td><span dir="ltr">'+fmtNum(c.net)+'</span></td><td style="font-weight:700;color:'+(cum>=0?'var(--green2)':'var(--red)')+'"><span dir="ltr">'+fmtNum(cum)+'</span></td></tr>';
+  }
+  h+='</table>';
+  return h;
+}
+function feasLive(){ const r=document.getElementById('feas-result'); if(r) r.innerHTML=feasResultHtml(feasRead()); }
+
 /* ---------- events ---------- */
 function bind(){
   qsa('[data-nav]').forEach(b=>b.onclick=()=>{ selProject=null; view=b.dataset.nav; render(); });
@@ -469,6 +547,23 @@ function bind(){
   qa('bak-copy',()=>{ const t=JSON.stringify(state); if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>alert('اتنسخ ✅')).catch(()=>prompt('انسخ النص ده:',t)); else prompt('انسخ النص ده:',t); });
   qa('bak-restore',()=>{ try{ const s=JSON.parse(document.getElementById('bak-text').value); if(s&&s.v===1){ state=s; save(); alert('اترجعت النسخة ✅'); render(); } else alert('النص ده مش نسخة صحيحة'); }catch(e){ alert('النص ده مش نسخة صحيحة'); } });
   qa('wipe',()=>{ if(confirm('هتمسح كل حاجة. متأكد؟')){ state=blank(); save(); render(); } });
+  // دراسة الجدوى
+  qsa('.feas-in').forEach(el=>el.addEventListener('input',feasLive));
+  qsa('[data-feas-tpl]').forEach(b=>b.onclick=()=>{ const t=FEAS_TEMPLATES[+b.dataset.feasTpl];
+    document.getElementById('f-size').value=t.size; document.getElementById('f-unit').value=t.unit;
+    document.getElementById('f-setup').value=t.setup; document.getElementById('f-cost').value=t.cost;
+    document.getElementById('f-rev').value=t.rev; document.getElementById('f-years').value=t.years;
+    if(!val('f-name')) document.getElementById('f-name').value=t.name;
+    feasLive(); });
+  qa('f-save',()=>{ const o=feasRead(); if(!o.name){ alert('اكتب اسم للدراسة الأول'); return; }
+    state.studies.push(Object.assign({id:uid()},o)); save(); render(); });
+  qsa('[data-feas-del]').forEach(b=>b.onclick=()=>{ if(confirm('تمسح الدراسة دي؟')){ state.studies=state.studies.filter(x=>x.id!==b.dataset.feasDel); save(); render(); } });
+  qsa('[data-feas-open]').forEach(b=>b.onclick=()=>{ const s=state.studies.find(x=>x.id===b.dataset.feasOpen); if(!s) return;
+    document.getElementById('f-name').value=s.name||''; document.getElementById('f-size').value=s.size;
+    document.getElementById('f-unit').value=s.unit||''; document.getElementById('f-setup').value=s.setup;
+    document.getElementById('f-cost').value=s.cost; document.getElementById('f-rev').value=s.rev;
+    document.getElementById('f-years').value=s.years; feasLive(); window.scrollTo(0,0); });
+  if(document.getElementById('feas-result')) feasLive();
 }
 function qsa(s){ return Array.from(document.querySelectorAll(s)); }
 function openAdd(v){
