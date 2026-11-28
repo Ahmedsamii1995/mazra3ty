@@ -211,7 +211,7 @@ function todaysTasks(){ return state.tasks.filter(t=>t.date<=todayStr() && !t.do
 /* ---------- render ---------- */
 function render(){
   const app=document.getElementById('app');
-  if(!state.farmName){ app.innerHTML=viewOnboard(); return; }
+  if(!state.farmName){ app.innerHTML=viewOnboard(); bind(); return; }
   let body='';
   if(selProject){ body=viewProject(selProject); }
   else if(view==='home') body=viewHome();
@@ -388,7 +388,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية أولى (v0.1)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية أولى (v0.1.1)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
