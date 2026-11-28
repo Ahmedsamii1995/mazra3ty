@@ -508,14 +508,16 @@ function viewProject(id){
     h+='<h2 class="sec">'+ty.icon+' القطيع — '+an.length+' رأس</h2>'
       +'<div class="note" style="margin-bottom:8px">أمهات '+moth+' • فحول '+sire+' • صغار '+young+' • حوامل وملقّحات '+preg+(sick?' • <b style="color:var(--red)">مرضى '+sick+'</b>':'')+(ready?' • جاهز للبيع '+ready:'')+'</div>';
     an.forEach(a=>{
-      h+='<div class="row"><div class="grow"><div class="t">'+esc(a.tag)+'</div>'
+      const extra=(MOTHER_CATS.indexOf(a.cat)>-1?(a.status==='حامل'?'<button class="btn sm" data-an-birth="'+a.id+'">ولدت</button>':a.status==='ملقّحة'?'<button class="btn sm ghost" data-an-preg="'+a.id+'">حامل مؤكد</button><button class="btn sm ghost" data-an-nopreg="'+a.id+'">مش حامل</button>':'<button class="btn sm ghost" data-an-breed="'+a.id+'">🐣 لقّحت</button>'):'')
+        +(a.status==='مريض'?'<button class="btn sm ghost" data-an-cured="'+a.id+'">شفي ✅</button>':'<button class="btn sm ghost" data-an-sick="'+a.id+'">🩺 مريض</button>');
+      h+='<div class="row" style="flex-wrap:wrap"><div class="grow"><div class="t">'+esc(a.tag)+'</div>'
         +'<div class="s">'+esc(a.cat||'')+(a.weight?' • '+a.weight+' كجم':'')+(a.birth?' • مواليد '+fmtDate(a.birth):'')+(a.expectedBirth?' • ولادة متوقعة '+fmtDate(a.expectedBirth):'')+'</div></div>'
         +'<span class="badge'+(a.status==='مريض'?' red':a.status==='جاهز للبيع'?' amber':'')+'">'+esc(a.status||'نشط')+'</span>'
-        +(MOTHER_CATS.indexOf(a.cat)>-1?(a.status==='حامل'?'<button class="btn sm" data-an-birth="'+a.id+'">ولدت</button>':a.status==='ملقّحة'?'<button class="btn sm ghost" data-an-preg="'+a.id+'">حامل مؤكد</button><button class="btn sm ghost" data-an-nopreg="'+a.id+'">مش حامل</button>':'<button class="btn sm ghost" data-an-breed="'+a.id+'">🐣 لقّحت</button>'):'')
-        +(a.status==='مريض'?'<button class="btn sm ghost" data-an-cured="'+a.id+'">شفي ✅</button>':'<button class="btn sm ghost" data-an-sick="'+a.id+'">🩺 مريض</button>')
         +'<button class="btn sm ghost" data-an-edit="'+a.id+'">تعديل</button>'
         +'<button class="btn sm ghost" data-an-sell="'+a.id+'">بيع</button>'
-        +'<button class="btn sm danger" data-an-del="'+a.id+'">🗑</button></div>';
+        +'<button class="btn sm danger" data-an-del="'+a.id+'">🗑</button>'
+        +(extra?'<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+extra+'</div>':'')
+        +'</div>';
     });
     if(!an.length) h+='<div class="empty">مفيش حيوانات مسجلة. ضيف أول حيوان في القطيع.</div>';
     h+='<button class="btn" id="p-add-animal" style="margin-top:4px">➕ ضيف حيوان</button>';
@@ -727,7 +729,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.8)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.1.9)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
