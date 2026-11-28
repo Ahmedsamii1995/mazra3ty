@@ -152,10 +152,10 @@ let progFull = false;
 
 function blank(){
   return { v:1, farmName:'', currency:'جنيه مصري', areaUnit:'فدان',
-    projects:[], tasks:[], items:[], entries:[], studies:[], seeded:false };
+    projects:[], tasks:[], items:[], entries:[], studies:[], animals:[], seeded:false };
 }
 function load(){
-  try{ const s = JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.v===1){ s.studies=s.studies||[]; return s; } }catch(e){}
+  try{ const s = JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.v===1){ s.studies=s.studies||[]; s.animals=s.animals||[]; return s; } }catch(e){}
   return blank();
 }
 function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
@@ -234,6 +234,14 @@ function progQtyTxt(p,i){
   return fmtNum(i.qty*(p.size||1))+' '+i.unit+' ('+fmtNum(i.qty)+' لكل '+per+')';
 }
 
+/* ---------- القطيع ---------- */
+const ANIMAL_CATS={ sheep:['نعجة','كبش','حملة','خروف'], cattle:['بقرة','جاموسة','عجل','عجلة','ثور'] };
+const ANIMAL_STATUS=['نشط','حامل','ملقّحة','جاهز للبيع','مريض','مباع','نافق'];
+const MOTHER_CATS=['نعجة','بقرة','جاموسة'], SIRE_CATS=['كبش','ثور'], YOUNG_CATS=['حملة','خروف','عجل','عجلة'];
+function animalsOf(pid){ return state.animals.filter(a=>a.projectId===pid); }
+function liveAnimals(pid){ return animalsOf(pid).filter(a=>a.status!=='مباع'&&a.status!=='نافق'); }
+function isLivestock(p){ return p && (p.type==='sheep'||p.type==='cattle'); }
+
 /* ---------- demo data ---------- */
 function seedDemo(){
   const p1={id:uid(),name:'قمح',type:'field',size:5,start:todayStr()};
@@ -255,6 +263,12 @@ function seedDemo(){
   state.entries=[
     {id:uid(),kind:'out',amount:4500,note:'شراء يوريا ٢٠ شيكارة',projectId:p1.id,date:todayStr()},
     {id:uid(),kind:'in',amount:1200,note:'بيع ألبان',projectId:p3.id,date:todayStr()}
+  ];
+  state.animals=[
+    {id:uid(),projectId:p3.id,tag:'نعجة 1',cat:'نعجة',sex:'أنثى',weight:55,status:'حامل',birth:'2024-03-01'},
+    {id:uid(),projectId:p3.id,tag:'نعجة 2',cat:'نعجة',sex:'أنثى',weight:48,status:'نشط',birth:'2024-05-10'},
+    {id:uid(),projectId:p3.id,tag:'كبش 1',cat:'كبش',sex:'ذكر',weight:80,status:'نشط',birth:'2023-11-20'},
+    {id:uid(),projectId:p3.id,tag:'خروف 1',cat:'خروف',sex:'ذكر',weight:35,status:'جاهز للبيع',birth:'2026-01-15'}
   ];
   state.studies=[
     {id:uid(),name:'نخيل 100 شجرة (أرقام استرشادية)',size:100,unit:'شجرة',setup:150,cost:120,rev:400,years:10}
@@ -408,6 +422,24 @@ function viewProject(id){
       }
     }
   }
+  if(isLivestock(p)){
+    const an=liveAnimals(p.id);
+    const cnt=re=>an.filter(re).length;
+    const moth=cnt(a=>MOTHER_CATS.indexOf(a.cat)>-1), sire=cnt(a=>SIRE_CATS.indexOf(a.cat)>-1), young=cnt(a=>YOUNG_CATS.indexOf(a.cat)>-1);
+    const preg=cnt(a=>a.status==='حامل'||a.status==='ملقّحة'), sick=cnt(a=>a.status==='مريض'), ready=cnt(a=>a.status==='جاهز للبيع');
+    h+='<h2 class="sec">'+ty.icon+' القطيع — '+an.length+' رأس</h2>'
+      +'<div class="note" style="margin-bottom:8px">أمهات '+moth+' • فحول '+sire+' • صغار '+young+' • حوامل وملقّحات '+preg+(sick?' • <b style="color:var(--red)">مرضى '+sick+'</b>':'')+(ready?' • جاهز للبيع '+ready:'')+'</div>';
+    an.forEach(a=>{
+      h+='<div class="row"><div class="grow"><div class="t">'+esc(a.tag)+'</div>'
+        +'<div class="s">'+esc(a.cat||'')+(a.weight?' • '+a.weight+' كجم':'')+(a.birth?' • مواليد '+fmtDate(a.birth):'')+'</div></div>'
+        +'<span class="badge'+(a.status==='مريض'?' red':a.status==='جاهز للبيع'?' amber':'')+'">'+esc(a.status||'نشط')+'</span>'
+        +'<button class="btn sm ghost" data-an-edit="'+a.id+'">تعديل</button>'
+        +'<button class="btn sm ghost" data-an-sell="'+a.id+'">بيع</button>'
+        +'<button class="btn sm danger" data-an-del="'+a.id+'">🗑</button></div>';
+    });
+    if(!an.length) h+='<div class="empty">مفيش حيوانات مسجلة. ضيف أول حيوان في القطيع.</div>';
+    h+='<button class="btn" id="p-add-animal" style="margin-top:4px">➕ ضيف حيوان</button>';
+  }
   h+='<h2 class="sec">✅ مهام المشروع</h2>';
   if(!pt.length) h+='<div class="empty">مفيش مهام على المشروع ده.</div>';
   pt.forEach(t=>{ h+=taskRow(t); });
@@ -536,6 +568,29 @@ function modalHtml(){
       +'<div class="field"><label>المشروع (اختياري)</label><select id="m-eproject"><option value="">— عام —</option>'+state.projects.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select></div>'
       +'<button class="btn" id="m-save">سجّل</button>';
   }
+  else if(modal.kind==='animal'){
+    const p=projectById(selProject);
+    const cats=(ANIMAL_CATS[p.type]||['رأس']);
+    inner='<h3>ضيف حيوان</h3>'
+      +'<div class="field"><label>الرقم / الاسم</label><input id="m-tag" placeholder="مثال: نعجة 3"></div>'
+      +'<div class="two"><div class="field"><label>الفئة</label><select id="m-acat">'+cats.map(c=>'<option>'+c+'</option>').join('')+'</select></div>'
+      +'<div class="field"><label>الوزن (كجم)</label><input id="m-aw" type="number" min="0" step="any" placeholder="0"></div></div>'
+      +'<div class="two"><div class="field"><label>تاريخ الميلاد</label><input id="m-abirth" type="date"></div>'
+      +'<div class="field"><label>الحالة</label><select id="m-astatus">'+ANIMAL_STATUS.slice(0,5).map(s=>'<option>'+s+'</option>').join('')+'</select></div></div>'
+      +'<button class="btn" id="m-save">ضيف الحيوان</button>';
+  } else if(modal.kind==='anedit'){
+    const a=state.animals.find(x=>x.id===modal.id);
+    inner='<h3>تعديل: '+esc(a?a.tag:'')+'</h3>'
+      +'<div class="field"><label>الوزن الحالي (كجم) — كان: '+(a?a.weight||0:0)+'</label><input id="m-aw" type="number" min="0" step="any" value="'+(a?a.weight||0:0)+'"></div>'
+      +'<div class="field"><label>الحالة</label><select id="m-astatus">'+ANIMAL_STATUS.map(s=>'<option'+(a&&a.status===s?' selected':'')+'>'+s+'</option>').join('')+'</select></div>'
+      +'<button class="btn" id="m-save">سجّل</button>';
+  } else if(modal.kind==='sell'){
+    const a=state.animals.find(x=>x.id===modal.id);
+    inner='<h3>بيع: '+esc(a?a.tag:'')+'</h3>'
+      +'<div class="two"><div class="field"><label>سعر البيع ('+esc(state.currency)+')</label><input id="m-price" type="number" min="0" step="any" placeholder="0"></div>'
+      +'<div class="field"><label>التاريخ</label><input id="m-sdate" type="date" value="'+todayStr()+'"></div></div>'
+      +'<button class="btn" id="m-save">سجّل البيع</button>';
+  }
   return '<div class="overlay" id="ovl"><div class="sheet">'+inner+'<div style="height:10px"></div><button class="btn ghost" id="m-cancel">إلغاء</button></div></div>';
 }
 
@@ -650,6 +705,10 @@ function bind(){
     });
     save(); alert(added?('اتضافت '+added+' مهمة لشهر '+MONTHS_AR[moN-1]+' ✅'):'البنود دي موجودة في مهامك خلاص ✅'); render(); });
   qa('p-prog-full',()=>{ progFull=!progFull; render(); });
+  qa('p-add-animal',()=>{ modal={kind:'animal'}; render(); });
+  qsa('[data-an-edit]').forEach(b=>b.onclick=()=>{ modal={kind:'anedit',id:b.dataset.anEdit}; render(); });
+  qsa('[data-an-sell]').forEach(b=>b.onclick=()=>{ modal={kind:'sell',id:b.dataset.anSell}; render(); });
+  qsa('[data-an-del]').forEach(b=>b.onclick=()=>{ if(confirm('تمسح الحيوان ده نهائي؟')){ state.animals=state.animals.filter(x=>x.id!==b.dataset.anDel); save(); render(); } });
   // دراسة الجدوى
   qsa('.feas-in').forEach(el=>el.addEventListener('input',feasLive));
   qsa('[data-feas-tpl]').forEach(b=>b.onclick=()=>{ const t=FEAS_TEMPLATES[+b.dataset.feasTpl];
@@ -695,6 +754,17 @@ function saveModal(){
   } else if(modal.kind==='entry'){
     const a=parseFloat(val('m-amount'))||0; if(a<=0){ alert('اكتب المبلغ'); return; }
     state.entries.push({id:uid(),kind:segVal('#m-kind','k')||'out',amount:a,note:val('m-note'),date:val('m-edate')||todayStr(),projectId:val('m-eproject')||null});
+  }
+  else if(modal.kind==='animal'){
+    const tag=val('m-tag'); if(!tag){ alert('اكتب رقم أو اسم الحيوان'); return; }
+    state.animals.push({id:uid(),projectId:selProject,tag,cat:val('m-acat'),weight:parseFloat(val('m-aw'))||0,status:val('m-astatus')||'نشط',birth:val('m-abirth')});
+  } else if(modal.kind==='anedit'){
+    const a=state.animals.find(x=>x.id===modal.id);
+    if(a){ a.weight=parseFloat(val('m-aw'))||0; a.status=val('m-astatus'); }
+  } else if(modal.kind==='sell'){
+    const price=parseFloat(val('m-price'))||0; if(price<=0){ alert('اكتب سعر البيع'); return; }
+    const a=state.animals.find(x=>x.id===modal.id);
+    if(a){ a.status='مباع'; state.entries.push({id:uid(),kind:'in',amount:price,note:'بيع '+a.tag,date:val('m-sdate')||todayStr(),projectId:a.projectId}); }
   }
   save(); modal=null; render();
 }
