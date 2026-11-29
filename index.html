@@ -304,7 +304,11 @@ function liveAnimals(pid){ return animalsOf(pid).filter(a=>a.status!=='مباع'
 function isLivestock(p){ return p && (p.type==='sheep'||p.type==='cattle'); }
 
 /* ---------- demo data ---------- */
+function isDemo(){ return !!state.demo; }
+const DEMO_WARN='<div class="note" style="margin-bottom:8px;background:#fff3cd;border-color:#e0a800">⚠️ <b>أمثلة تجريبية فقط</b> — مش تعليمات استخدام. الجرعات والكميات وفترات الأمان بتتفعّل في مشروعك الحقيقي بعد مراجعة الدكتور البيطري أو المهندس الزراعي.</div>';
+const REAL_WARN='<div class="note" style="margin-bottom:8px;background:#fff3cd;border-color:#e0a800">⚠️ الجرعات والكميات والتذكيرات الجاهزة مخفية لحد ما الدكتور البيطري أو المهندس الزراعي يراجعها. تقدر تسجّل مهامك وصحة القطيع والمخزن بنفسك.</div>';
 function seedDemo(){
+  state.demo=true;
   const ly=new Date().getFullYear()-1;
   const p1={id:uid(),name:'قمح',type:'field',size:5,start:todayStr(),capital:12000};
   const p2={id:uid(),name:'نخيل',type:'trees',size:3,start:todayStr(),capital:45000};
@@ -475,30 +479,30 @@ function viewProject(id){
   if(progFor(p)){
     const prog=progMonthItems(p,moN);
     h+='<h2 class="sec">🧪 برنامج الرعاية — '+MONTHS_AR[moN-1]+'</h2>'
-      +'<div class="note" style="margin-bottom:8px">برنامج جاهز حسب نوع المشروع. الكميات استرشادية لحد ما المهندس الزراعي يراجعها.</div>';
+      +(isDemo()?DEMO_WARN:REAL_WARN);
     if(!prog.length) h+='<div class="empty">مفيش بنود للشهر ده في البرنامج.</div>';
-    prog.forEach(i=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(i.title)+'</div><div class="s">'+(i.qty?esc(progQtyTxt(p,i))+' • ':'')+'استرشادي</div></div><span class="badge">'+i.cat+'</span></div>'; });
-    if(prog.length) h+='<button class="btn" id="p-add-prog" style="margin-top:4px">➕ أضف بنود الشهر لمهامي</button>';
+    prog.forEach(i=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(i.title)+'</div><div class="s">'+(isDemo()&&i.qty?esc(progQtyTxt(p,i))+' • ':'')+(isDemo()?'تجريبي':'بند للمراجعة')+'</div></div><span class="badge">'+i.cat+'</span></div>'; });
+    if(prog.length&&isDemo()) h+='<button class="btn" id="p-add-prog" style="margin-top:4px">➕ أضف بنود الشهر لمهامي</button>';
     h+='<button class="btn ghost" id="p-prog-full" style="margin-top:8px">'+(progFull?'اخفي':'عرض')+' البرنامج الكامل (12 شهر)</button>';
     if(progFull){
       for(let mm=1;mm<=12;mm++){
         const its=progMonthItems(p,mm); if(!its.length) continue;
         h+='<h2 class="sec" style="font-size:14px;margin:14px 0 6px">'+MONTHS_AR[mm-1]+'</h2>';
-        its.forEach(i=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(i.title)+'</div><div class="s">'+(i.qty?esc(progQtyTxt(p,i)):'')+'</div></div><span class="badge">'+i.cat+'</span></div>'; });
+        its.forEach(i=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(i.title)+'</div><div class="s">'+(isDemo()&&i.qty?esc(progQtyTxt(p,i)):'')+'</div></div><span class="badge">'+i.cat+'</span></div>'; });
       }
     }
   }
   const pest=PEST_PROGRAMS[p.type];
   if(pest){
     h+='<h2 class="sec">🛡 برنامج الوقاية والمكافحة (سنوي)</h2>'
-      +'<div class="note" style="margin-bottom:8px">بيتكرر كل سنة لوحده. المواد والكميات استرشادية لحد مراجعة المهندس الزراعي — واستخدم مبيدات ولقاحات مسجلة رسمي في مصر.</div>'
-      +'<div style="overflow-x:auto"><table class="tbl"><tr><th>الشهر</th><th>الهدف</th><th>المادة الفعالة</th><th>المعدل</th><th>الكمية للمشروع</th><th>فترة الأمان</th></tr>';
+      +(isDemo()?DEMO_WARN:REAL_WARN)
+      +'<div style="overflow-x:auto"><table class="tbl"><tr><th>الشهر</th><th>الهدف</th>'+(isDemo()?'<th>المادة الفعالة</th><th>المعدل</th><th>الكمية للمشروع</th><th>فترة الأمان</th>':'')+'</tr>';
     pest.forEach(i=>{
-      h+='<tr><td>'+i.months.map(mm=>MONTHS_AR[mm-1]).join('، ')+'</td><td>'+esc(i.target)+'</td><td>'+esc(i.sub)+'</td><td>'+esc(i.rate)+'</td><td>'+(i.qty?('<span dir="ltr">'+fmtNum(i.qty*(p.size||1))+'</span> '+i.unit):'—')+'</td><td>'+esc(i.safety)+'</td></tr>';
+      h+='<tr><td>'+i.months.map(mm=>MONTHS_AR[mm-1]).join('، ')+'</td><td>'+esc(i.target)+'</td>'+(isDemo()?'<td>'+esc(i.sub)+'</td><td>'+esc(i.rate)+'</td><td>'+(i.qty?('<span dir="ltr">'+fmtNum(i.qty*(p.size||1))+'</span> '+i.unit):'—')+'</td><td>'+esc(i.safety)+'</td>':'')+'</tr>';
     });
     h+='</table></div>';
     const pm=pest.filter(i=>i.months.indexOf(moN)>-1);
-    if(pm.length) h+='<button class="btn" id="p-add-pest" style="margin-top:8px">➕ أضف مهام وقاية '+MONTHS_AR[moN-1]+' ('+pm.length+' مهمة)</button>';
+    if(pm.length&&isDemo()) h+='<button class="btn" id="p-add-pest" style="margin-top:8px">➕ أضف مهام وقاية '+MONTHS_AR[moN-1]+' ('+pm.length+' مهمة)</button>';
   }
   if(isLivestock(p)){
     const an=liveAnimals(p.id);
@@ -543,7 +547,7 @@ function viewProject(id){
       h+='<div class="s" style="margin-bottom:4px;font-weight:700;color:var(--red)">تحت العلاج ('+sickL.length+'):</div>';
       sickL.forEach(a=>{ h+='<div class="row"><div class="grow"><div class="t">'+esc(a.tag)+'</div><div class="s">مريض من '+(a.sickDate?fmtDate(a.sickDate):'غير محدد')+'</div></div></div>'; });
     } else h+='<div class="note" style="margin-bottom:8px">مفيش حيوانات مريضة حاليًا ✅</div>';
-    h+='<div class="card"><div class="s" style="margin-bottom:6px;font-weight:700">دليل الأمراض بالأعراض (استرشادي، والتشخيص للبيطري):</div>'
+    h+='<div class="card"><div class="s" style="margin-bottom:6px;font-weight:700">دليل الأمراض بالأعراض (معلومات عامة، مش تشخيص ولا علاج، والقرار للبيطري):</div>'
       + SYMPTOMS.map((s2,i)=>'<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-dg="'+i+'"><div class="grow s">'+s2+'</div></label>').join('')
       +'<button class="btn" id="dg-go" style="margin-top:8px">شوف الأمراض المحتملة</button><div id="dg-out" style="margin-top:10px"></div></div>';
   }
@@ -565,17 +569,23 @@ function viewProject(id){
   if(!pt.length) h+='<div class="empty">مفيش مهام على المشروع ده.</div>';
   pt.forEach(t=>{ h+=taskRow(t); });
   h+='<button class="btn ghost" id="p-add-task" style="margin-top:6px">ضيف مهمة للمشروع</button>';
-  if(FEED_PROGRAMS[p.type]){
+  if(FEED_PROGRAMS[p.type]&&!isDemo()){
+    h+='<h2 class="sec">🌾 التغذية اليومية</h2>'+REAL_WARN;
+  }
+  if(FEED_PROGRAMS[p.type]&&isDemo()){
     const fp=FEED_PROGRAMS[p.type]; const pre=feedPrefill(p);
     h+='<h2 class="sec">🌾 التغذية اليومية</h2>'
-      +'<div class="note" style="margin-bottom:8px">الأعداد اتعبّت من سجلات القطيع، عدّلها براحتك. الكميات استرشادية لحد مراجعة الدكتور البيطري. مية نضيفة متوفرة دايمًا، وأي تغيير في العلف يتدرج خلال 7-10 أيام.</div>'
+      +'<div class="note" style="margin-bottom:8px">الأعداد اتعبّت من سجلات القطيع، عدّلها براحتك. ⚠️ أمثلة تجريبية فقط، مش كميات للتطبيق. الكميات بتتفعّل بعد مراجعة الدكتور البيطري. مية نضيفة متوفرة دايمًا، وأي تغيير في العلف يتدرج خلال 7-10 أيام.</div>'
       +'<div class="card">'
       + fp.cats.map((c,i)=>'<div class="two" style="align-items:center;margin-bottom:6px"><div class="s">'+c[0]+'<br><span style="color:var(--muted);font-size:11px">'+c[1]+' كجم مركزة + '+c[2]+' كجم '+fp.rough+' / رأس / يوم</span></div><div class="field" style="margin:0"><input id="feed-'+i+'" type="number" min="0" step="1" value="'+pre[i]+'"></div></div>').join('')
       +'<button class="btn" id="p-feed" style="margin-top:6px">احسب العلف اليومي</button><div id="feed-out" style="margin-top:10px"></div></div>';
   }
-  if(p.type==='poultry'){
+  if(p.type==='poultry'&&!isDemo()){
+    h+='<h2 class="sec">🌾 التغذية اليومية</h2>'+REAL_WARN;
+  }
+  if(p.type==='poultry'&&isDemo()){
     h+='<h2 class="sec">🌾 التغذية اليومية</h2>'
-      +'<div class="note" style="margin-bottom:8px">كميات استرشادية لحد مراجعة الدكتور البيطري.</div>'
+      +'<div class="note" style="margin-bottom:8px">⚠️ أمثلة تجريبية فقط، مش كميات للتطبيق قبل مراجعة الدكتور البيطري.</div>'
       +'<div class="card">'
       +'<div class="two"><div class="field"><label>عدد الطيور</label><input id="feed-n" type="number" min="0" step="1" value="'+(p.size||0)+'"></div>'
       +'<div class="field"><label>المرحلة</label><select id="feed-stage">'+FEED_POULTRY.map((s,i)=>'<option value="'+i+'">'+s[0]+' ('+s[1]+' جم/طائر/يوم)</option>').join('')+'</select></div></div>'
@@ -743,7 +753,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.0)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.1)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
