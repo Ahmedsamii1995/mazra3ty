@@ -373,12 +373,28 @@ function render(){
   else if(view==='feas') body=viewFeas();
   else if(view==='more') body=viewMore();
   else if(view==='reports') body=viewReports();
+  else if(view==='staff') body=viewStaff();
   app.innerHTML = headerHtml() + '<div class="wrap">'+body+'</div>' + navHtml() + fabHtml() + (modal?modalHtml():'');
   bind();
 }
+function viewStaff(){
+  const st=state.staff||[];
+  let h='<button class="btn ghost" id="staff-back" style="margin-bottom:10px">⬅️ رجوع للإعدادات</button><h2 class="sec">👷 العمال ('+st.length+')</h2>';
+  if(!st.length) h+='<div class="empty">مفيش عمال مسجلين. ضيف أول عامل وبعدين اسند له مهام.</div>';
+  st.forEach(w=>{
+    const mine=state.tasks.filter(t=>t.assignee===w.id);
+    const open=mine.filter(t=>!t.done).length, done=mine.length-open;
+    h+='<div class="card" style="margin-bottom:8px"><div class="row" style="border:0;padding:0"><div class="grow"><div class="t">'+esc(w.name)+'</div><div class="s">'+esc(w.role||'عامل')+(w.phone?' • <span dir="ltr">'+esc(w.phone)+'</span>':'')+(w.wage?' • يومية '+fmtNum(w.wage)+' '+esc(state.currency):'')+'</div></div><button class="btn sm danger" data-staff-del="'+w.id+'">🗑</button></div>'
+      +'<div class="note" style="margin-top:6px">مهام مفتوحة <b>'+open+'</b> • منجزة <b>'+done+'</b></div>';
+    mine.filter(t=>!t.done).slice(0,5).forEach(t=>{ h+='<div class="s" style="margin-top:4px">• '+esc(t.title)+' ('+fmtDate(t.date)+')</div>'; });
+    h+='</div>';
+  });
+  h+='<button class="btn" id="staff-add">➕ ضيف عامل</button>';
+  return h;
+}
 function headerHtml(){
   const sub = selProject ? esc(projectById(selProject)?.name||'') :
-    ({home:'الرئيسية',projects:'المشاريع',tasks:'المهام',store:'المخازن',money:'الفلوس',feas:'دراسة الجدوى',more:'الإعدادات والنسخ',reports:'التقارير'})[view];
+    ({home:'الرئيسية',projects:'المشاريع',tasks:'المهام',store:'المخازن',money:'الفلوس',feas:'دراسة الجدوى',more:'الإعدادات والنسخ',reports:'التقارير',staff:'العمال والمهام'})[view];
   return '<header><div class="wrap" style="padding:0"><div class="farm">'+esc(state.farmName)+'</div><h1>'+sub+'</h1></div></header>';
 }
 function navHtml(){
@@ -386,7 +402,7 @@ function navHtml(){
   return '<nav>'+items.map(i=>'<button data-nav="'+i[0]+'" class="'+(!selProject&&view===i[0]?'on':'')+'"><span class="ic">'+i[1]+'</span>'+i[2]+'</button>').join('')+'</nav>';
 }
 function fabHtml(){
-  if(selProject || view==='more' || view==='feas' || view==='reports') return '';
+  if(selProject || view==='more' || view==='feas' || view==='reports' || view==='staff') return '';
   const map={projects:'➕',tasks:'➕',store:'➕',money:'➕'};
   if(view==='home') return '';
   return '<button class="fab" data-fab="'+view+'">+</button>';
@@ -615,7 +631,7 @@ function taskRow(t){
   const p=t.projectId?projectById(t.projectId):null;
   return '<div class="row'+(t.done?' done':'')+'"><button class="check'+(t.done?' done':'')+'" data-toggle-task="'+t.id+'">'+(t.done?'✓':'')+'</button>'
     +'<div class="grow"><div class="t">'+esc(t.title)+'</div>'
-    +'<div class="s">'+fmtDate(t.date)+(p?' • '+esc(p.name):'')+'</div></div>'
+    +'<div class="s">'+fmtDate(t.date)+(p?' • '+esc(p.name):'')+(t.assignee?(()=>{const w=(state.staff||[]).find(x=>x.id===t.assignee); return w?' • 👷 '+esc(w.name):'';})():'')+'</div></div>'
     +'<button class="btn sm danger" data-del-task="'+t.id+'">مسح</button></div>';
 }
 
@@ -738,7 +754,7 @@ function reportText(){
 }
 
 function viewMore(){
-  let h='<div class="card" style="margin-bottom:10px"><button class="btn" id="go-reports">📊 التقارير السنوية</button></div>'
+  let h='<div class="card" style="margin-bottom:10px"><button class="btn" id="go-reports">📊 التقارير السنوية</button><div style="height:8px"></div><button class="btn ghost" id="go-staff">👷 العمال وإسناد المهام</button></div>'
     +'<h2 class="sec">⚙️ إعدادات المزرعة</h2>'
     +'<div class="card"><div class="field"><label>اسم المزرعة</label><input id="set-name" value="'+esc(state.farmName)+'"></div>'
     +'<div class="two"><div class="field"><label>العملة</label><select id="set-cur">'+CURRENCIES.map(c=>'<option'+(c===state.currency?' selected':'')+'>'+c+'</option>').join('')+'</select></div>'
@@ -753,7 +769,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.1)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.2)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
@@ -773,6 +789,7 @@ function modalHtml(){
       +'<div class="field"><label>المهمة</label><input id="m-title" placeholder="مثال: ري القمح"></div>'
       +'<div class="two"><div class="field"><label>التاريخ</label><input id="m-date" type="date" value="'+todayStr()+'"></div>'
       +'<div class="field"><label>المشروع (اختياري)</label><select id="m-project"><option value="">— من غير —</option>'+state.projects.map(p=>'<option value="'+p.id+'"'+(modal.projectId===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div></div>'
+      +((state.staff||[]).length?'<div class="field"><label>مسؤول التنفيذ (اختياري)</label><select id="m-assignee"><option value="">— من غير —</option>'+state.staff.map(w=>'<option value="'+w.id+'">'+esc(w.name)+'</option>').join('')+'</select></div>':'')
       +'<button class="btn" id="m-save">ضيف المهمة</button>';
   } else if(modal.kind==='item'){
     inner='<h3>ضيف صنف للمخزن</h3>'
@@ -828,7 +845,14 @@ function modalHtml(){
       +'<div class="field"><label>التاريخ</label><input id="m-sdate" type="date" value="'+todayStr()+'"></div></div>'
       +'<button class="btn" id="m-save">سجّل البيع</button>';
   }
-  else if(modal.kind==='prod'){
+  else if(modal.kind==='staff'){
+    inner='<h3>ضيف عامل</h3>'
+      +'<div class="field"><label>الاسم</label><input id="m-wname" placeholder="مثال: عم محمود"></div>'
+      +'<div class="two"><div class="field"><label>الوظيفة</label><input id="m-wrole" placeholder="سقّاي، راعي، مشرف..."></div>'
+      +'<div class="field"><label>التليفون</label><input id="m-wphone" type="tel" placeholder="اختياري"></div></div>'
+      +'<div class="field"><label>اليومية ('+esc(state.currency)+') — اختياري</label><input id="m-wwage" type="number" min="0" step="any"></div>'
+      +'<button class="btn" id="m-save">ضيف العامل</button>';
+  } else if(modal.kind==='prod'){
     inner='<h3>سجّل إنتاج</h3>'
       +'<div class="field"><label>اسم المنتج</label><input id="m-pname" list="dl-items" placeholder="مثال: قمح، بيض، لبن"><datalist id="dl-items">'+state.items.map(i=>'<option value="'+esc(i.name)+'">').join('')+'</datalist></div>'
       +'<div class="two"><div class="field"><label>الكمية</label><input id="m-pqty" type="number" min="0" step="any" placeholder="0"></div>'
@@ -972,6 +996,10 @@ function bind(){
     else alert(t);
   };
   const qa=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
+  qa('go-staff',()=>{ view='staff'; render(); });
+  qa('staff-back',()=>{ view='more'; render(); });
+  qa('staff-add',()=>{ modal={kind:'staff'}; render(); });
+  qsa('[data-staff-del]').forEach(b=>b.onclick=()=>{ const id=b.dataset.staffDel; state.staff=(state.staff||[]).filter(w=>w.id!==id); state.tasks.forEach(t=>{ if(t.assignee===id) delete t.assignee; }); save(); render(); });
   qa('qa-task',()=>{ modal={kind:'task'}; render(); });
   qa('qa-expense',()=>{ modal={kind:'entry',dir:'out'}; render(); });
   qa('qa-income',()=>{ modal={kind:'entry',dir:'in'}; render(); });
@@ -1049,7 +1077,7 @@ function saveModal(){
     state.projects.push({id:uid(),name,type:val('m-type'),size:parseFloat(val('m-size'))||0,start:val('m-start'),capital:parseFloat(val('m-capital'))||0});
   } else if(modal.kind==='task'){
     const title=val('m-title'); if(!title){ alert('اكتب المهمة'); return; }
-    state.tasks.push({id:uid(),title,date:val('m-date')||todayStr(),projectId:val('m-project')||null,done:false});
+    state.tasks.push({id:uid(),title,date:val('m-date')||todayStr(),projectId:val('m-project')||null,assignee:val('m-assignee')||undefined,done:false});
   } else if(modal.kind==='item'){
     const name=val('m-iname'); if(!name){ alert('اكتب اسم الصنف'); return; }
     state.items.push({id:uid(),name,cat:val('m-cat'),unit:val('m-unit'),qty:parseFloat(val('m-qty'))||0,min:val('m-min')===''?null:parseFloat(val('m-min'))});
@@ -1076,7 +1104,11 @@ function saveModal(){
     const a=state.animals.find(x=>x.id===modal.id);
     if(a){ a.status='مباع'; state.entries.push({id:uid(),kind:'in',amount:price,note:'بيع '+a.tag,date:val('m-sdate')||todayStr(),projectId:a.projectId}); }
   }
-  else if(modal.kind==='prod'){
+  else if(modal.kind==='staff'){
+    const name=val('m-wname'); if(!name){ alert('اكتب اسم العامل'); return; }
+    if(!state.staff) state.staff=[];
+    state.staff.push({id:uid(),name,role:val('m-wrole'),phone:val('m-wphone'),wage:parseFloat(val('m-wwage'))||0});
+  } else if(modal.kind==='prod'){
     const name=val('m-pname'); const q=parseFloat(val('m-pqty'))||0;
     if(!name){ alert('اكتب اسم المنتج'); return; }
     if(q<=0){ alert('اكتب الكمية'); return; }
