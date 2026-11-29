@@ -138,6 +138,9 @@ const PROJECT_TYPES = {
   poultry: {label:'دواجن', icon:'🐔', unit:'طير'},
   bees:    {label:'نحل', icon:'🐝', unit:'خلية'},
   nursery: {label:'مشتل', icon:'🌱', unit:'فدان'},
+  greens:  {label:'خضروات', icon:'🥬', unit:'فدان'},
+  greenhouse:{label:'صوبة', icon:'🏠', unit:'صوبة'},
+  fish:    {label:'استزراع سمكي', icon:'🐟', unit:'حوض'},
   other:   {label:'تاني', icon:'📋', unit:''}
 };
 const UNITS = ['كجم','طن','لتر','شيكارة','كيس','عبوة','عدد','فدان'];
@@ -567,6 +570,9 @@ function viewProject(id){
       + SYMPTOMS.map((s2,i)=>'<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" data-dg="'+i+'"><div class="grow s">'+s2+'</div></label>').join('')
       +'<button class="btn" id="dg-go" style="margin-top:8px">شوف الأمراض المحتملة</button><div id="dg-out" style="margin-top:10px"></div></div>';
   }
+  if(['greens','greenhouse','fish','nursery'].indexOf(p.type)>-1 && !progFor(p)){
+    h+='<div class="note" style="margin:10px 0;background:#fff3cd;border-color:#e0a800">📋 برنامج الرعاية الجاهز لنوع '+esc(ty.label)+' هيتضاف بعد مراجعة المختص. دلوقتي تقدر تسجّل مهامك ومصاريفك وإيراداتك والإنتاج والمخزن.</div>';
+  }
   {
     const prods=(state.production||[]).filter(x=>x.projectId===p.id).slice().sort((a,b)=>a.date<b.date?1:-1);
     const pitems=state.items.filter(i=>i.projectId===p.id&&i.qty>0);
@@ -769,7 +775,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.2)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.3)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
