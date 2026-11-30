@@ -162,6 +162,11 @@ function load(){
   return blank();
 }
 function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+const OTH_KEY=LS_KEY+'-others';
+function getOthers(){ try{ return JSON.parse(localStorage.getItem(OTH_KEY))||{}; }catch(e){ return {}; } }
+function curFid(){ if(!state.fid) state.fid=uid(); return state.fid; }
+function switchFarm(id){ const o=getOthers(); if(!o[id]) return; const cur=curFid(); o[cur]=state; state=o[id]; delete o[id]; localStorage.setItem(OTH_KEY,JSON.stringify(o)); selProject=null; view='home'; save(); }
+function addFarm(name){ const o=getOthers(); o[curFid()]=state; localStorage.setItem(OTH_KEY,JSON.stringify(o)); state=blank(); state.farmName=name; state.fid=uid(); selProject=null; view='home'; save(); }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function addDays(d,n){ const dt=new Date(d+'T00:00:00'); dt.setDate(dt.getDate()+n); return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'); }
@@ -765,7 +770,15 @@ function viewMore(){
     +'<div class="card"><div class="field"><label>اسم المزرعة</label><input id="set-name" value="'+esc(state.farmName)+'"></div>'
     +'<div class="two"><div class="field"><label>العملة</label><select id="set-cur">'+CURRENCIES.map(c=>'<option'+(c===state.currency?' selected':'')+'>'+c+'</option>').join('')+'</select></div>'
     +'<div class="field"><label>وحدة المساحة</label><select id="set-area">'+AREA_UNITS.map(c=>'<option'+(c===state.areaUnit?' selected':'')+'>'+c+'</option>').join('')+'</select></div></div>'
+    +'<div class="two"><div class="field"><label>اسم المالك</label><input id="set-owner" value="'+esc(state.owner||'')+'"></div><div class="field"><label>التليفون</label><input id="set-fphone" type="tel" value="'+esc(state.fphone||'')+'"></div></div>'
+    +'<div class="two"><div class="field"><label>المحافظة</label><input id="set-gov" value="'+esc(state.gov||'')+'" placeholder="مثال: البحيرة"></div><div class="field"><label>المساحة الكلية ('+esc(state.areaUnit)+')</label><input id="set-tarea" type="number" min="0" step="any" value="'+(state.tarea||'')+'"></div></div>'
+    +'<div class="field"><label>العنوان / وصف الموقع</label><input id="set-addr" value="'+esc(state.addr||'')+'"></div>'
     +'<button class="btn" id="set-save">احفظ</button></div>';
+  { const oth=getOthers(); const ids=Object.keys(oth);
+    h+='<h2 class="sec">🏡 المزارع ('+(ids.length+1)+')</h2><div class="card">'
+      +'<div class="row" style="border:0"><div class="grow"><div class="t">'+esc(state.farmName||'مزرعتي')+'</div><div class="s">المزرعة الحالية</div></div><span class="badge">شغالة</span></div>'
+      +ids.map(i=>'<div class="row"><div class="grow"><div class="t">'+esc(oth[i].farmName||'مزرعة')+'</div><div class="s">'+((oth[i].projects||[]).length)+' مشروع</div></div><button class="btn sm ghost" data-farm-sw="'+i+'">افتح</button></div>').join('')
+      +'<button class="btn ghost" id="farm-add" style="margin-top:8px">➕ ضيف مزرعة تانية</button></div>'; }
   h+='<h2 class="sec">💾 النسخ الاحتياطي</h2>'
     +'<div class="card"><div class="note">بياناتك محفوظة على الجهاز ده. خد نسخة احتياطية كل فترة عشان ماتضيعش لو الموبايل اتفرمت.</div><div style="height:10px"></div>'
     +'<button class="btn ghost" id="bak-download">تنزيل نسخة احتياطية (ملف)</button><div style="height:8px"></div>'
@@ -775,7 +788,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.3)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.4)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
@@ -858,6 +871,8 @@ function modalHtml(){
       +'<div class="field"><label>التليفون</label><input id="m-wphone" type="tel" placeholder="اختياري"></div></div>'
       +'<div class="field"><label>اليومية ('+esc(state.currency)+') — اختياري</label><input id="m-wwage" type="number" min="0" step="any"></div>'
       +'<button class="btn" id="m-save">ضيف العامل</button>';
+  } else if(modal.kind==='farm'){
+    inner='<h3>ضيف مزرعة تانية</h3><div class="field"><label>اسم المزرعة</label><input id="m-fname" placeholder="مثال: مزرعة الواحة"></div><div class="note" style="margin-bottom:8px">مزرعتك الحالية هتتحفظ وتقدر ترجعلها من الإعدادات.</div><button class="btn" id="m-save">ضيف المزرعة</button>';
   } else if(modal.kind==='prod'){
     inner='<h3>سجّل إنتاج</h3>'
       +'<div class="field"><label>اسم المنتج</label><input id="m-pname" list="dl-items" placeholder="مثال: قمح، بيض، لبن"><datalist id="dl-items">'+state.items.map(i=>'<option value="'+esc(i.name)+'">').join('')+'</datalist></div>'
@@ -1002,6 +1017,8 @@ function bind(){
     else alert(t);
   };
   const qa=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
+  qa('farm-add',()=>{ modal={kind:'farm'}; render(); });
+  qsa('[data-farm-sw]').forEach(b=>b.onclick=()=>{ switchFarm(b.dataset.farmSw); render(); });
   qa('go-staff',()=>{ view='staff'; render(); });
   qa('staff-back',()=>{ view='more'; render(); });
   qa('staff-add',()=>{ modal={kind:'staff'}; render(); });
@@ -1013,7 +1030,7 @@ function bind(){
   qa('seed',seedDemo); qa('seed2',seedDemo);
   qa('ob-demo',()=>{ state.farmName='مزرعة النور'; seedDemo(); });
   qa('ob-start',()=>{ const v=document.getElementById('ob-name').value.trim(); if(!v){ alert('اكتب اسم المزرعة الأول'); return; } state.farmName=v; save(); render(); });
-  qa('set-save',()=>{ state.farmName=document.getElementById('set-name').value.trim()||state.farmName; state.currency=document.getElementById('set-cur').value; state.areaUnit=document.getElementById('set-area').value; save(); alert('اتحفظت ✅'); render(); });
+  qa('set-save',()=>{ state.farmName=document.getElementById('set-name').value.trim()||state.farmName; state.owner=val('set-owner'); state.fphone=val('set-fphone'); state.gov=val('set-gov'); state.addr=val('set-addr'); state.tarea=parseFloat(val('set-tarea'))||0; state.currency=document.getElementById('set-cur').value; state.areaUnit=document.getElementById('set-area').value; save(); alert('اتحفظت ✅'); render(); });
   qa('bak-download',downloadBackup);
   qa('bak-copy',()=>{ const t=JSON.stringify(state); if(navigator.clipboard) navigator.clipboard.writeText(t).then(()=>alert('اتنسخ ✅')).catch(()=>prompt('انسخ النص ده:',t)); else prompt('انسخ النص ده:',t); });
   qa('bak-restore',()=>{ try{ const s=JSON.parse(document.getElementById('bak-text').value); if(s&&s.v===1){ state=s; save(); alert('اترجعت النسخة ✅'); render(); } else alert('النص ده مش نسخة صحيحة'); }catch(e){ alert('النص ده مش نسخة صحيحة'); } });
@@ -1110,7 +1127,10 @@ function saveModal(){
     const a=state.animals.find(x=>x.id===modal.id);
     if(a){ a.status='مباع'; state.entries.push({id:uid(),kind:'in',amount:price,note:'بيع '+a.tag,date:val('m-sdate')||todayStr(),projectId:a.projectId}); }
   }
-  else if(modal.kind==='staff'){
+  else if(modal.kind==='farm'){
+    const fn=val('m-fname'); if(!fn){ alert('اكتب اسم المزرعة'); return; }
+    addFarm(fn);
+  } else if(modal.kind==='staff'){
     const name=val('m-wname'); if(!name){ alert('اكتب اسم العامل'); return; }
     if(!state.staff) state.staff=[];
     state.staff.push({id:uid(),name,role:val('m-wrole'),phone:val('m-wphone'),wage:parseFloat(val('m-wwage'))||0});
