@@ -788,7 +788,7 @@ function viewMore(){
   h+='<h2 class="sec">🧪 تجربة</h2>'
     +'<div class="card"><button class="btn ghost" id="seed2">حط بيانات تجريبية</button><div style="height:8px"></div>'
     +'<button class="btn danger" id="wipe">امسح كل البيانات</button></div>';
-  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.4)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
+  h+='<div class="note" style="margin:18px 0;text-align:center">مزرعتي — نسخة تجريبية (v0.2.5)<br>البرامج الزراعية المصرية هتتضاف بعد أرقام المستشار الزراعي.</div>';
   return h;
 }
 
@@ -1027,7 +1027,7 @@ function bind(){
   qa('qa-expense',()=>{ modal={kind:'entry',dir:'out'}; render(); });
   qa('qa-income',()=>{ modal={kind:'entry',dir:'in'}; render(); });
   qa('qa-item',()=>{ modal={kind:'item'}; render(); });
-  qa('seed',seedDemo); qa('seed2',seedDemo);
+  qa('seed',seedDemo); qa('seed2',()=>{ if(confirm('البيانات التجريبية هتستبدل كل بيانات المزرعة الحالية (مشاريع، مهام، مخزن، فلوس). متأكد؟')) seedDemo(); });
   qa('ob-demo',()=>{ state.farmName='مزرعة النور'; seedDemo(); });
   qa('ob-start',()=>{ const v=document.getElementById('ob-name').value.trim(); if(!v){ alert('اكتب اسم المزرعة الأول'); return; } state.farmName=v; save(); render(); });
   qa('set-save',()=>{ state.farmName=document.getElementById('set-name').value.trim()||state.farmName; state.owner=val('set-owner'); state.fphone=val('set-fphone'); state.gov=val('set-gov'); state.addr=val('set-addr'); state.tarea=parseFloat(val('set-tarea'))||0; state.currency=document.getElementById('set-cur').value; state.areaUnit=document.getElementById('set-area').value; save(); alert('اتحفظت ✅'); render(); });
